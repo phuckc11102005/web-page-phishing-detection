@@ -1,0 +1,71 @@
+================================================================================
+HƯỚNG DẪN DỮ LIỆU, TỔ CHỨC THƯ MỤC VÀ KỊCH BẢN THỰC NGHIỆM
+Đề tài: Nghiên cứu và xây dựng hệ thống tự động nhận diện sớm trang web lừa đảo
+================================================================================
+
+1. LIÊN KẾT LẤY DỮ LIỆU (DATASET LINK)
+--------------------------------------------------------------------------------
+- Tên bộ dữ liệu: Web Page Phishing Detection Dataset
+- Nguồn công khai (Kaggle):
+  https://www.kaggle.com/datasets/shashwatwork/web-page-phishing-detection-dataset
+- Mô tả nhanh:
+  + Số lượng bản ghi: ~11.430 - 11.432 mẫu URL
+  + Số trường dữ liệu: 89 cột (1 cột định danh `url`, 87 đặc trưng đầu vào thuộc
+    3 nhóm URL / HTML Content / External Metrics, và 1 cột nhãn `status` nhận
+    giá trị nhị phân `legitimate` hoặc `phishing`).
+- Lưu ý theo quy định nộp bài: Bộ dữ liệu gốc KHÔNG đính kèm trực tiếp trong
+  mã nguồn nộp để đảm bảo dung lượng gọn nhẹ. Người thực nghiệm tải tệp CSV từ
+  liên kết trên và đặt vào đúng thư mục hướng dẫn ở Mục 2.
+
+2. CÁCH TỔ CHỨC DỮ LIỆU & THƯ MỤC
+--------------------------------------------------------------------------------
+Sau khi tải tệp `dataset_phishing.csv` từ Kaggle, đặt tệp vào đường dẫn:
+  web-page-phishing-detection/data/raw/dataset_phishing.csv
+
+Cấu trúc lưu trữ dữ liệu trong dự án:
+  data/
+  ├── raw/          # Đặt tệp gốc dataset_phishing.csv tại đây
+  ├── interim/      # Dữ liệu trung gian sau làm sạch & kiểm tra ngoại lai
+  └── processed/    # Các tập đặc trưng đã chuẩn hóa / giảm chiều theo kịch bản
+
+3. HƯỚNG DẪN CÀI ĐẶT MÔI TRƯỜNG
+--------------------------------------------------------------------------------
+Yêu cầu Python >= 3.10. Chạy các lệnh sau tại thư mục gốc của repository:
+
+  python -m venv .venv
+  .venv\Scripts\activate
+  pip install -r requirements.txt
+
+4. CÁC KỊCH BẢN THỰC NGHIỆM & LỆNH CHẠY TÁI LẬP KẾT QUẢ
+--------------------------------------------------------------------------------
+Mọi tham số cấu hình (seed=42, tỷ lệ chia mẫu, siêu tham số) được khai báo tập
+trung tại `configs/experiment_config.yaml`.
+
+Chạy toàn bộ quy trình thực nghiệm:
+  python scripts/run_pipeline.py --stage all
+
+Hoặc chạy từng giai đoạn tương ứng với đề cương:
+  (1) Tiền xử lý & thống kê sơ bộ (Mục 2.1):
+      python scripts/run_pipeline.py --stage preprocess
+
+  (2) Giảm chiều (>= 02 phương pháp) & trực quan hóa PC1..PC6 (Mục 2.2):
+      python scripts/run_pipeline.py --stage dimred
+
+  (3) Phân cụm không giám sát K-Means / GMM / DBSCAN (Mục 2.3):
+      python scripts/run_pipeline.py --stage cluster
+
+  (4) Phân loại đa kịch bản (Mục 2.4a, 2.4b):
+      - Kịch bản tỷ lệ chia train:val = 4:1 (80:20), 7:3 (70:30), 6:4 (60:40)
+      - Kịch bản không gian đặc trưng: Dữ liệu gốc vs. Dữ liệu giảm chiều
+      - Kịch bản theo biến: Nhóm đặc trưng URL sớm vs. Đầy đủ / Chia theo độ dài URL
+      - Đối chứng trước và sau Regularization chống Overfitting
+      python scripts/run_pipeline.py --stage classify
+
+  (5) Mở rộng chuyển đổi sang bài toán Hồi quy trên điểm quyết định (Mục 2.4c):
+      - So sánh dữ liệu gốc vs. dữ liệu giảm chiều còn 1/3 số chiều ban đầu
+      python scripts/run_pipeline.py --stage regress
+
+Kết quả biểu đồ (`dpi=300`) và bảng tổng hợp số liệu được xuất tự động vào:
+  - outputs/figures/
+  - outputs/tables/
+================================================================================

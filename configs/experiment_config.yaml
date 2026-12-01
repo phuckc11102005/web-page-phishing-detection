@@ -1,0 +1,62 @@
+project:
+  name: "web-page-phishing-detection"
+  title: "Hệ thống tự động nhận diện sớm các trang web lừa đảo (Web Page Phishing Detection)"
+  random_seed: 42
+
+dataset:
+  kaggle_url: "https://www.kaggle.com/datasets/shashwatwork/web-page-phishing-detection-dataset"
+  raw_path: "data/raw/dataset_phishing.csv"
+  processed_dir: "data/processed"
+  id_column: "url"
+  target_column: "status"
+  label_mapping:
+    legitimate: 0
+    phishing: 1
+
+preprocessing:
+  scaler: "standard"          # Options: standard | minmax | robust
+  drop_zero_variance: true
+
+dimensionality_reduction:
+  n_components_pairwise: 6    # Trực quan hóa từng cặp trong 4 - 6 thành phần chính (Mục 2.2)
+  variance_threshold: 0.90    # Ngưỡng bảo tồn phương sai giải thích cho bài toán phân loại (Mục 2.4a)
+  regression_dim_ratio: 0.3333 # Giảm về đúng ~1/3 số chiều ban đầu cho bài toán Hồi quy (Mục 2.4c)
+  methods:
+    - "pca"
+    - "truncated_svd"
+    - "factor_analysis"
+    - "tsne"                  # Chỉ phục vụ trực quan hóa phi tuyến 2D
+
+clustering:
+  methods:
+    - "kmeans"
+    - "gmm"
+    - "dbscan"
+  k_candidates: [2, 3, 4, 5, 6]
+
+splits:
+  # Bắt buộc tối thiểu 3 tỷ lệ train:validation theo đề cương (Mục 2.4a)
+  ratios:
+    split_4_1: 0.20           # Train 80% - Val/Test 20%
+    split_7_3: 0.30           # Train 70% - Val/Test 30%
+    split_6_4: 0.40           # Train 60% - Val/Test 40%
+
+classification:
+  group_1:
+    - "gaussian_nb"           # Mô hình sinh (Generative)
+    - "knn"                   # Phi tuyến dựa trên khoảng cách
+    - "decision_tree"         # Phi tuyến phân hoạch không gian
+  group_2:
+    - "logistic_regression"   # Tuyến tính phân biệt (Discriminative)
+    - "mlp"                   # Mạng nơ-ron đa tầng phi tuyến
+  group_3:
+    - "svm_linear"            # Siêu phẳng lề cực đại tuyến tính
+    - "svm_rbf"               # Kernel phi tuyến
+
+regression_bridge:
+  source_classifier: "svm_rbf" # Hoặc "logistic_regression" (Nhóm 2 / Nhóm 3)
+  score_type: "decision_function"
+  regressors:
+    - "ridge"
+    - "knn_regressor"
+    - "mlp_regressor"
