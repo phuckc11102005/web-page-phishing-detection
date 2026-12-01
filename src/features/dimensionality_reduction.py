@@ -1,7 +1,6 @@
-"""Module giảm chiều dữ liệu (Mục 2.2 & Mục 2.4c): PCA, TruncatedSVD, FactorAnalysis, t-SNE."""
+"""Module giảm chiều dữ liệu (Mục 2.2 & Mục 2.4c): PCA, Factor Analysis và t-SNE (2D)."""
 
-import math
-from sklearn.decomposition import PCA, TruncatedSVD, FactorAnalysis
+from sklearn.decomposition import PCA, FactorAnalysis
 from sklearn.manifold import TSNE
 
 
@@ -11,12 +10,10 @@ def compute_one_third_dim(n_features: int) -> int:
 
 
 def build_reducer(method: str, n_components: int | float, random_seed: int = 42):
-    """Khởi tạo mô hình giảm chiều dữ liệu."""
+    """Khởi tạo mô hình giảm chiều dữ liệu đã chốt theo Phương án 3."""
     method = method.lower()
     if method == "pca":
         return PCA(n_components=n_components, random_state=random_seed)
-    if method == "truncated_svd":
-        return TruncatedSVD(n_components=int(n_components), random_state=random_seed)
     if method == "factor_analysis":
         return FactorAnalysis(n_components=int(n_components), random_state=random_seed)
     if method == "tsne":

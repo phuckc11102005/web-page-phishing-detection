@@ -47,13 +47,13 @@ web-page-phishing-detection/
 
 ---
 
-## Bảng Phân Công Nhiệm Vụ Gợi Ý (Nhóm Tối Đa 03 Thành Viên)
+## Danh Mục Mô Hình Đã Chốt & Phân Công Nhiệm Vụ (Nhóm Tối Đa 03 Thành Viên)
 
 | Thành viên | Phụ trách chung | Mô hình / Phần thực nghiệm chuyên sâu |
 | :--- | :--- | :--- |
-| **Thành viên 1** | Khảo sát & Tiền xử lý dữ liệu (Mục 2.1), Pipeline chung | Giảm chiều dữ liệu (Mục 2.2) + **Nhóm 1** (`Naive Bayes`, `K-NN`, `Decision Tree`) |
-| **Thành viên 2** | Trực quan hóa dữ liệu & Đánh giá tổng hợp | Phân cụm `K-Means` / `GMM` (Mục 2.3) + **Nhóm 2** (`Logistic Regression`, `MLP`) |
-| **Thành viên 3** | Thiết kế kịch bản đa tỷ lệ, chống Overfitting & Tổng hợp Báo cáo | **Nhóm 3** (`SVM Linear/RBF`) + **Mục 2.4(c)** Chuyển đổi sang bài toán Hồi quy (`1/3` số chiều) |
+| **Thành viên 1** | Khảo sát & Tiền xử lý dữ liệu (Mục 2.1), Pipeline chung | Giảm chiều `PCA` & `Factor Analysis` *(+ `t-SNE` 2D)* (Mục 2.2) + **Nhóm 1** (`Gaussian Naïve Bayes`, `Decision Tree`) |
+| **Thành viên 2** | Trực quan hóa dữ liệu & Đánh giá tổng hợp | Phân cụm `K-Means` & `DBSCAN` (Mục 2.3) + **Nhóm 2** (`Logistic Regression`) |
+| **Thành viên 3** | Thiết kế kịch bản đa tỷ lệ, chống Overfitting & Tổng hợp Báo cáo | **Nhóm 3** (`SVM Kernel RBF`) + **Mục 2.4(c)** Hồi quy điểm quyết định (`Ridge Regression` & `K-NN Regressor` trên gốc vs. `1/3` chiều) |
 
 ---
 

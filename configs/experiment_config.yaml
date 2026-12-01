@@ -14,49 +14,51 @@ dataset:
     phishing: 1
 
 preprocessing:
-  scaler: "standard"          # Options: standard | minmax | robust
+  scaler: "standard"           # Chỉ fit trên tập train (Zero Data Leakage)
   drop_zero_variance: true
 
 dimensionality_reduction:
-  n_components_pairwise: 6    # Trực quan hóa từng cặp trong 4 - 6 thành phần chính (Mục 2.2)
-  variance_threshold: 0.90    # Ngưỡng bảo tồn phương sai giải thích cho bài toán phân loại (Mục 2.4a)
-  regression_dim_ratio: 0.3333 # Giảm về đúng ~1/3 số chiều ban đầu cho bài toán Hồi quy (Mục 2.4c)
+  # Phương án 3: 02 phương pháp giảm chiều chính + t-SNE trực quan hóa phi tuyến 2D (Mục 2.2)
+  n_components_pairwise: 6     # Trực quan hóa từng cặp trong 4 - 6 thành phần chính đầu tiên
+  variance_threshold: 0.90     # Ngưỡng bảo tồn phương sai giải thích cho phân loại (Mục 2.4a)
+  regression_dim_ratio: 0.3333 # Giảm về đúng ~1/3 số chiều ban đầu cho Hồi quy (Mục 2.4c)
   methods:
-    - "pca"
-    - "truncated_svd"
-    - "factor_analysis"
-    - "tsne"                  # Chỉ phục vụ trực quan hóa phi tuyến 2D
+    - "pca"                    # Tuyến tính, tối đa hóa phương sai giải thích
+    - "factor_analysis"        # Biến ẩn thống kê, tách hiệp phương sai chung và nhiễu riêng
+  visualization_2d:
+    - "tsne"                   # Chỉ phục vụ trực quan hóa 2D phi tuyến
 
 clustering:
+  # Phương án 3: K-Means + DBSCAN (phát hiện URL bất thường/ngoại lai) (Mục 2.3)
   methods:
     - "kmeans"
-    - "gmm"
     - "dbscan"
   k_candidates: [2, 3, 4, 5, 6]
+  dbscan:
+    eps: 2.5
+    min_samples: 10
 
 splits:
-  # Bắt buộc tối thiểu 3 tỷ lệ train:validation theo đề cương (Mục 2.4a)
+  # Bắt buộc 03 tỷ lệ train:validation theo đề cương (Mục 2.4a)
   ratios:
-    split_4_1: 0.20           # Train 80% - Val/Test 20%
-    split_7_3: 0.30           # Train 70% - Val/Test 30%
-    split_6_4: 0.40           # Train 60% - Val/Test 40%
+    split_4_1: 0.20            # Train 80% - Val/Test 20%
+    split_7_3: 0.30            # Train 70% - Val/Test 30%
+    split_6_4: 0.40            # Train 60% - Val/Test 40%
 
 classification:
+  # Phương án 3: 04 mô hình chủ lực phủ đủ 3 nhóm (Sinh vs. Phân biệt, Tuyến tính vs. Phi tuyến)
   group_1:
-    - "gaussian_nb"           # Mô hình sinh (Generative)
-    - "knn"                   # Phi tuyến dựa trên khoảng cách
-    - "decision_tree"         # Phi tuyến phân hoạch không gian
+    - "gaussian_nb"            # Mô hình Sinh (Generative)
+    - "decision_tree"          # Phi tuyến, rút trích luật chặn phishing & minh họa Pruning chống Overfit
   group_2:
-    - "logistic_regression"   # Tuyến tính phân biệt (Discriminative)
-    - "mlp"                   # Mạng nơ-ron đa tầng phi tuyến
+    - "logistic_regression"    # Phân biệt Tuyến tính (Regularization L2/L1, tối ưu tốc độ trên trình duyệt)
   group_3:
-    - "svm_linear"            # Siêu phẳng lề cực đại tuyến tính
-    - "svm_rbf"               # Kernel phi tuyến
+    - "svm_rbf"                # Phân biệt Phi tuyến lề cực đại (Kernel RBF, Regularization C)
 
 regression_bridge:
-  source_classifier: "svm_rbf" # Hoặc "logistic_regression" (Nhóm 2 / Nhóm 3)
+  # Mục 2.4(c): Chuyển điểm hàm quyết định của SVM RBF sang bài toán Hồi quy
+  source_classifier: "svm_rbf"
   score_type: "decision_function"
   regressors:
-    - "ridge"
-    - "knn_regressor"
-    - "mlp_regressor"
+    - "ridge"                  # Hồi quy tuyến tính có hiệu chỉnh L2
+    - "knn_regressor"          # Hồi quy phi tuyến dựa trên lân cận

@@ -115,3 +115,15 @@ Trước thời điểm kiểm tra tiến độ giữa kỳ, nhóm bắt buộc 
 - [ ] **(a)** Có đầy đủ khung tài liệu, hướng dẫn dữ liệu và cấu trúc dự án như yêu cầu ở Phần 1.
 - [ ] **(b)** Chốt xong bộ dữ liệu và **hoàn thành trọn vẹn phần Tiền xử lý dữ liệu (Mục 2.1)**.
 - [ ] **(c)** Hoàn thành phần **Giảm chiều & Trực quan hóa dữ liệu (Mục 2.2)** và thực hiện xong **ít nhất 02 mô hình Phân loại (Mục 2.4)**.
+
+---
+
+## 4. Danh Mục Mô Hình Đã Chốt Cho Dự Án (Phương Án 3 – Giải Thích & Thực Tế)
+
+| Giai đoạn | Mô hình đã chốt | Vai trò & Ý nghĩa đối với bài toán Phishing |
+| :--- | :--- | :--- |
+| **Giảm chiều (2.2)** | `PCA`, `Factor Analysis` *(+ `t-SNE` 2D)* | So sánh tối đa hóa phương sai (PCA) với mô hình nhân tố ẩn (Factor Analysis); `t-SNE` trực quan hóa cụm 2D. |
+| **Phân cụm (2.3)** | `K-Means`, `DBSCAN` | Phân cụm chuẩn theo tâm (K-Means) và phát hiện URL bất thường/ngoại lai theo mật độ (DBSCAN). |
+| **Phân loại (2.4a,b)** | **N1**: `Gaussian Naïve Bayes`, `Decision Tree`<br>**N2**: `Logistic Regression`<br>**N3**: `SVM (Kernel RBF)` | Phủ đủ 3 nhóm, đối chiếu Sinh vs. Phân biệt & Tuyến tính vs. Phi tuyến; `Decision Tree` dễ giải thích luật & cắt tỉa chống Overfit; `Logistic` tối ưu tốc độ trên trình duyệt; `SVM RBF` đạt độ chính xác cao trên tường lửa. |
+| **Hồi quy (2.4c)** | Nguồn: `decision_function` của `SVM RBF`<br>Mô hình: `Ridge Regression`, `K-NN Regressor` | So sánh hồi quy tuyến tính (L2) và phi tuyến trên dữ liệu gốc vs. dữ liệu giảm còn `1/3` số chiều. |
+
