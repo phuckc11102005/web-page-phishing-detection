@@ -1,0 +1,22 @@
+|--- google_index <= 0.50
+|   |--- page_rank <= 0.50
+|   |   |--- avg_word_path <= 1.00
+|   |   |   |--- class: legitimate(0)
+|   |   |--- avg_word_path >  1.00
+|   |   |   |--- class: phishing(1)
+|   |--- page_rank >  0.50
+|   |   |--- nb_qm <= 0.50
+|   |   |   |--- class: legitimate(0)
+|   |   |--- nb_qm >  0.50
+|   |   |   |--- class: legitimate(0)
+|--- google_index >  0.50
+|   |--- page_rank <= 2.50
+|   |   |--- page_rank <= 1.50
+|   |   |   |--- class: phishing(1)
+|   |   |--- page_rank >  1.50
+|   |   |   |--- class: phishing(1)
+|   |--- page_rank >  2.50
+|   |   |--- nb_hyperlinks <= 36.50
+|   |   |   |--- class: phishing(1)
+|   |   |--- nb_hyperlinks >  36.50
+|   |   |   |--- class: legitimate(0)

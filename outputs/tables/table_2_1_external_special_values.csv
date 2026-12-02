@@ -1,0 +1,8 @@
+﻿feature,n_negative,pct_negative,n_eq_minus_1,n_other_negative,legitimate_neg_pct,phishing_neg_pct,min_value,max_value,valid_mean,valid_median,handling_strategy
+whois_registered_domain,0,0.0,0,0,0.0,0.0,0.0,1.0,0.0729,0.0,Không có giá trị âm; chuẩn hóa trực tiếp bằng StandardScaler trên tập train.
+domain_registration_length,46,0.4,46,0,0.56,0.24,-1.0,29829.0,494.5264,245.0,Giữ nguyên giá trị mã hóa âm (không xóa bản ghi) vì phản ánh trạng thái không tra cứu được WHOIS và mang tín hiệu phân biệt lớp.
+domain_age,1837,16.07,1781,56,14.75,17.39,-12.0,12874.0,4840.694,5076.0,Giữ nguyên giá trị mã hóa âm (không xóa bản ghi) vì phản ánh trạng thái không tra cứu được WHOIS và mang tín hiệu phân biệt lớp.
+web_traffic,0,0.0,0,0,0.0,0.0,0.0,10767986.0,856756.6433,1651.0,Không có giá trị âm; chuẩn hóa trực tiếp bằng StandardScaler trên tập train.
+dns_record,0,0.0,0,0,0.0,0.0,0.0,1.0,0.0201,0.0,Không có giá trị âm; chuẩn hóa trực tiếp bằng StandardScaler trên tập train.
+google_index,0,0.0,0,0,0.0,0.0,0.0,1.0,0.5339,1.0,Không có giá trị âm; chuẩn hóa trực tiếp bằng StandardScaler trên tập train.
+page_rank,0,0.0,0,0,0.0,0.0,0.0,10.0,3.1857,3.0,Không có giá trị âm; chuẩn hóa trực tiếp bằng StandardScaler trên tập train.

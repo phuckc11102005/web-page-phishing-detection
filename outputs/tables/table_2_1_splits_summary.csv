@@ -1,0 +1,4 @@
+﻿split_name,ratio_label,test_size,n_train,n_val,train_legitimate,train_phishing,train_phishing_pct,val_legitimate,val_phishing,val_phishing_pct,scaler,random_state
+split_4_1,4:1 (80% - 20%),0.2,9143,2286,4572,4571,49.99,1143,1143,50.0,standard,42
+split_7_3,7:3 (70% - 30%),0.3,8000,3429,4000,4000,50.0,1715,1714,49.99,standard,42
+split_6_4,6:4 (60% - 40%),0.4,6857,4572,3429,3428,49.99,2286,2286,50.0,standard,42

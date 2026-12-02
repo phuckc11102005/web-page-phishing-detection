@@ -1,0 +1,16 @@
+﻿Hạng mục,Giá trị
+Số bản ghi dữ liệu gốc,11430
+Tổng số cột dữ liệu gốc,89
+Số đặc trưng nhóm URL (gốc -> sau làm sạch),56 -> 55
+Số đặc trưng nhóm HTML (gốc -> sau làm sạch),24 -> 19
+Số đặc trưng nhóm External (gốc -> sau làm sạch),7 -> 7
+Tổng số đặc trưng đầu vào X (gốc -> sau làm sạch),87 -> 81
+Phân phối nhãn gốc (legitimate / phishing),5715 (50.0%) / 5715 (50.0%)
+Tổng số ô khuyết (NaN),0
+Số bản ghi trùng lặp hoàn toàn (89 cột),0
+Số bản ghi trùng lặp cột `url` (đã loại bỏ),1
+Số bản ghi trùng vector đặc trưng (giữ nguyên),174
+Số cột phương sai bằng 0 đã loại bỏ,6
+Danh sách cột phương sai bằng 0,"nb_or, ratio_nullHyperlinks, ratio_intRedirection, ratio_intErrors, submit_email, sfh"
+Số bản ghi sạch cuối cùng,11429
+Phân phối nhãn sau làm sạch (0=legitimate / 1=phishing),5715 / 5714

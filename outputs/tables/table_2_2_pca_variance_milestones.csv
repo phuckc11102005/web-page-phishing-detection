@@ -1,0 +1,11 @@
+﻿n_components,dim_reduction_pct,component_k_evr_pct,cumulative_evr_pct,milestone_note
+2,97.53,5.416,15.65,Trực quan hóa 2D (PC1–PC2)
+4,95.06,4.569,24.96,4 thành phần chính đầu tiên
+6,92.59,3.396,31.97,6 thành phần chính đầu tiên (Pairplot)
+10,87.65,2.165,41.77,10 thành phần chính đầu tiên
+20,75.31,1.331,57.33,20 thành phần chính đầu tiên
+27,66.67,1.225,66.22,Giảm còn 1/3 số chiều sau làm sạch (81/3)
+29,64.2,1.184,68.6,Mốc 29 chiều (~1/3 của 87 đặc trưng gốc)
+52,35.8,0.709,90.34,Ngưỡng bảo tồn >= 90% phương sai (Mục 2.4a)
+60,25.93,0.504,95.09,Ngưỡng bảo tồn >= 95% phương sai
+81,0.0,0.005,100.0,Toàn bộ không gian đặc trưng sạch
