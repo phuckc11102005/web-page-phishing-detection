@@ -1854,3 +1854,1212 @@ def plot_group2_logreg_length_sensitivity(
     )
     fig.tight_layout()
     save_figure(fig, out_path, dpi=dpi)
+
+
+# ---------------------------------------------------------------------------
+# Biểu đồ Mục 2.4(a, b) – Phân loại Nhóm 3: SVM Kernel RBF & Linear (Thành viên 3)
+# ---------------------------------------------------------------------------
+
+def plot_group3_svm_confusion_matrices(
+    eval_results: list,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """Vẽ 04 ma trận nhầm lẫn của SVM (Full RBF Tuned, Full Linear, PCA 90% RBF, URL-Only RBF)."""
+    _configure_style()
+    n_models = len(eval_results)
+    fig, axes = plt.subplots(1, n_models, figsize=(4.35 * n_models, 4.8))
+    if n_models == 1:
+        axes = [axes]
+
+    class_names = ["Legitimate (0)", "Phishing (1)"]
+    short_space_map = {
+        "Full_Raw_Scaled": "Full 81D",
+        "URL_Only_Scaled": "URL-Only 55D",
+        "PCA_90pct": "PCA 90% (52D)",
+        "FactorAnalysis_1_3": "FA 1/3 (27D)",
+    }
+
+    for ax, res in zip(axes, eval_results):
+        cm = res.conf_matrix
+        row_sums = cm.sum(axis=1, keepdims=True)
+        cm_pct = np.divide(cm, row_sums, out=np.zeros_like(cm, dtype=float), where=row_sums != 0) * 100.0
+
+        ax.imshow(cm_pct, interpolation="nearest", cmap="Blues", vmin=0, vmax=100)
+        for i in range(2):
+            for j in range(2):
+                txt_color = "white" if cm_pct[i, j] > 55 else "#0F172A"
+                ax.text(
+                    j,
+                    i,
+                    f"{cm[i, j]:,}\n({cm_pct[i, j]:.1f}%)",
+                    ha="center",
+                    va="center",
+                    fontsize=10.0,
+                    fontweight="bold",
+                    color=txt_color,
+                )
+
+        m = res.metrics_row
+        sp_lbl = short_space_map.get(res.feature_space, res.feature_space)
+        compact_name = res.model_name.replace("SVM ", "").replace(" – Tuned", "")
+        sv_info = f"SV={int(m['n_support_vectors']):,}" if m.get("kernel") == "RBF" else "w·x+b (O(d))"
+        ax.set_xticks([0, 1])
+        ax.set_yticks([0, 1])
+        ax.set_xticklabels(class_names, fontsize=9.0)
+        ax.set_yticklabels(class_names, fontsize=9.0)
+        ax.set_xlabel("Nhãn dự đoán", fontsize=9.8)
+        ax.set_ylabel("Nhãn thực tế", fontsize=9.8)
+        ax.set_title(
+            f"{compact_name} [{sp_lbl}]\n"
+            f"F1={m['val_f1']:.3f} | Rec={m['val_recall']:.3f} | FPR={m['val_fpr']:.3f} | {sv_info}",
+            fontsize=9.2,
+            fontweight="bold",
+            pad=10,
+        )
+        ax.grid(False)
+
+    fig.suptitle(
+        "Mục 2.4(b) – Ma Trận Nhầm Lẫn SVM (RBF vs. Linear & Các Không Gian Đặc Trưng – Validation 4:1)",
+        fontsize=13.0,
+        fontweight="bold",
+        y=1.04,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+def plot_group3_svm_roc_pr_curves(
+    roc_data: list[tuple[str, np.ndarray, np.ndarray, float]],
+    pr_data: list[tuple[str, np.ndarray, np.ndarray, float]],
+    y_true: np.ndarray,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """Vẽ song song Đường cong ROC-AUC và Đường cong Precision-Recall (tính từ `decision_function`)."""
+    _configure_style()
+    fig, axes = plt.subplots(1, 2, figsize=(14.6, 5.8))
+
+    palette = [
+        ("#DC2626", "-", 2.5),
+        ("#F97316", "--", 2.0),
+        ("#64748B", "-.", 2.0),
+        ("#2563EB", "-", 2.1),
+        ("#059669", ":", 2.2),
+        ("#7C3AED", "--", 2.0),
+    ]
+
+    # Panel trái: ROC Curve
+    ax0 = axes[0]
+    for idx, (label, fpr, tpr, auc_val) in enumerate(roc_data):
+        color, ls, lw = palette[idx % len(palette)]
+        ax0.plot(fpr, tpr, color=color, linestyle=ls, linewidth=lw, label=f"{label} (AUC={auc_val:.4f})")
+    ax0.plot([0, 1], [0, 1], color="#94A3B8", linestyle="--", linewidth=1.1, label="Ngẫu nhiên (AUC=0.5000)")
+    ax0.set_xlim(-0.01, 1.01)
+    ax0.set_ylim(-0.01, 1.02)
+    ax0.set_xlabel("False Positive Rate (FPR – Tỷ lệ chặn nhầm trang hợp pháp)", fontsize=10.2)
+    ax0.set_ylabel("True Positive Rate (Recall – Tỷ lệ bắt trúng Phishing)", fontsize=10.2)
+    ax0.set_title("Đường cong ROC & Diện tích AUC (từ decision_function)", fontsize=11.6, fontweight="bold", pad=10)
+    ax0.legend(loc="lower right", fontsize=8.3, frameon=True)
+
+    # Panel phải: Precision-Recall Curve
+    ax1 = axes[1]
+    for idx, (label, rec, prec, ap_val) in enumerate(pr_data):
+        color, ls, lw = palette[idx % len(palette)]
+        ax1.plot(rec, prec, color=color, linestyle=ls, linewidth=lw, label=f"{label} (AP={ap_val:.4f})")
+    baseline = float(np.mean(y_true))
+    ax1.axhline(baseline, color="#94A3B8", linestyle="--", linewidth=1.1, label=f"Baseline ngẫu nhiên ({baseline:.2f})")
+    ax1.set_xlim(-0.01, 1.01)
+    ax1.set_ylim(0.45, 1.02)
+    ax1.set_xlabel("Recall (Độ phủ bắt trúng Phishing)", fontsize=10.2)
+    ax1.set_ylabel("Precision (Độ chính xác cảnh báo Phishing)", fontsize=10.2)
+    ax1.set_title("Đường cong Precision – Recall (PR-AUC / AP)", fontsize=11.6, fontweight="bold", pad=10)
+    ax1.legend(loc="lower left", fontsize=8.3, frameon=True)
+
+    fig.suptitle(
+        "Mục 2.4(b) – Đường Cong ROC-AUC & Precision-Recall Của Nhóm 3 (SVM RBF vs. Linear – Validation 4:1)",
+        fontsize=13.2,
+        fontweight="bold",
+        y=1.02,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+def plot_group3_svm_decision_margin(
+    y_true: np.ndarray,
+    scores_rbf_full: np.ndarray,
+    scores_linear_full: np.ndarray,
+    scores_rbf_url: np.ndarray,
+    best_c: float,
+    best_gamma_label: str,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """Vẽ phân phối giá trị hàm quyết định `decision_function(X)` tách theo 2 lớp thực tế để thấy rõ biên phân tách (margin)."""
+    _configure_style()
+    fig, axes = plt.subplots(1, 3, figsize=(17.6, 5.4))
+
+    panels = [
+        (
+            axes[0],
+            scores_rbf_full,
+            f"SVM RBF Tuned (C={best_c:g}, γ={best_gamma_label})\nFull 81D (URL + HTML + External)",
+        ),
+        (
+            axes[1],
+            scores_linear_full,
+            "SVM Linear (C=1)\nFull 81D (Đối chứng siêu phẳng tuyến tính)",
+        ),
+        (
+            axes[2],
+            scores_rbf_url,
+            f"SVM RBF Tuned (C={best_c:g}, γ={best_gamma_label})\nURL-Only 55D (Phát hiện sớm)",
+        ),
+    ]
+
+    for ax, scores, title in panels:
+        lo, hi = np.quantile(scores, [0.005, 0.995])
+        bound = max(abs(lo), abs(hi), 2.5)
+        bound = min(bound, 6.5)
+        scores_clip = np.clip(scores, -bound, bound)
+
+        s_legit = scores_clip[y_true == 0]
+        s_phish = scores_clip[y_true == 1]
+        bins = np.linspace(-bound, bound, 39)
+
+        # Vùng lề mềm (Soft-Margin Band): -1 <= f(x) <= +1
+        ax.axvspan(-1.0, 1.0, color="#FEF3C7", alpha=0.55, zorder=0, label="Vùng biên mềm |f(x)| ≤ 1")
+        ax.hist(
+            s_legit,
+            bins=bins,
+            color=COLOR_LEGITIMATE,
+            alpha=0.58,
+            edgecolor="#1E3A8A",
+            linewidth=0.45,
+            label=f"Legitimate (0) [μ={np.mean(scores[y_true == 0]):+.2f}]",
+        )
+        ax.hist(
+            s_phish,
+            bins=bins,
+            color=COLOR_PHISHING,
+            alpha=0.54,
+            edgecolor="#991B1B",
+            linewidth=0.45,
+            label=f"Phishing (1) [μ={np.mean(scores[y_true == 1]):+.2f}]",
+        )
+
+        ax.axvline(0.0, color="#0F172A", linestyle="--", linewidth=1.8, label="Siêu phẳng f(x) = 0")
+        ax.axvline(-1.0, color="#B45309", linestyle=":", linewidth=1.3)
+        ax.axvline(1.0, color="#B45309", linestyle=":", linewidth=1.3)
+
+        in_margin_pct = float(np.mean(np.abs(scores) <= 1.0) * 100.0)
+        fp_cnt = int(np.sum((y_true == 0) & (scores >= 0.0)))
+        fn_cnt = int(np.sum((y_true == 1) & (scores < 0.0)))
+
+        ymax = ax.get_ylim()[1]
+        ax.set_ylim(0, ymax * 1.32)
+        ax.text(
+            0.03,
+            0.95,
+            f"Trong biên |f(x)|≤1: {in_margin_pct:.1f}%\nFP = {fp_cnt} | FN = {fn_cnt}",
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=8.4,
+            fontweight="bold",
+            color="#0F172A",
+            bbox={"boxstyle": "round,pad=0.3", "facecolor": "white", "edgecolor": "#94A3B8", "alpha": 0.92},
+        )
+
+        ax.set_xlim(-bound, bound)
+        ax.set_xlabel("Giá trị hàm quyết định f(x) = decision_function(x)", fontsize=9.8)
+        ax.set_ylabel("Số lượng trang web (Validation)", fontsize=9.8)
+        ax.set_title(title, fontsize=10.8, fontweight="bold", pad=10)
+        ax.legend(loc="upper right", fontsize=7.6, frameon=True)
+
+    fig.suptitle(
+        "Mục 2.4(b) – Phân Phối Hàm Quyết Định decision_function(X) & Biên Phân Tách (Margin) Của SVM (Validation 4:1)",
+        fontsize=13.0,
+        fontweight="bold",
+        y=1.03,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+def plot_group3_svm_c_gamma_regularization(
+    c_gamma_sweep_df: pd.DataFrame,
+    best_c: float,
+    best_gamma_label: str,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """Vẽ Heatmap (Val F1 & Overfit Gap) và Line Chart (Train–Val F1 & %SV/Độ trễ) theo (C, gamma)."""
+    _configure_style()
+    fig, axes = plt.subplots(2, 2, figsize=(15.4, 10.6))
+
+    c_vals = sorted(c_gamma_sweep_df["C"].unique().tolist())
+    # Giữ đúng thứ tự gamma tăng dần theo gamma_effective (0.01 -> scale -> 0.1)
+    gamma_order = (
+        c_gamma_sweep_df[["gamma_param", "gamma_effective"]]
+        .drop_duplicates()
+        .sort_values("gamma_effective")
+        ["gamma_param"]
+        .tolist()
+    )
+    gamma_display = {
+        g: (
+            f"scale (~{c_gamma_sweep_df.loc[c_gamma_sweep_df['gamma_param'] == g, 'gamma_effective'].iloc[0]:.4f})"
+            if g == "scale"
+            else str(g)
+        )
+        for g in gamma_order
+    }
+
+    piv_val_f1 = c_gamma_sweep_df.pivot(index="gamma_param", columns="C", values="val_f1").reindex(index=gamma_order, columns=c_vals)
+    piv_gap = c_gamma_sweep_df.pivot(index="gamma_param", columns="C", values="overfit_gap_f1").reindex(index=gamma_order, columns=c_vals)
+    piv_tr_f1 = c_gamma_sweep_df.pivot(index="gamma_param", columns="C", values="train_f1").reindex(index=gamma_order, columns=c_vals)
+
+    # Panel (0, 0): Heatmap Validation F1-score theo (gamma, C)
+    ax00 = axes[0, 0]
+    mat_val = piv_val_f1.values.astype(float)
+    im0 = ax00.imshow(mat_val, cmap="YlGnBu", aspect="auto", vmin=max(float(np.nanmin(mat_val)) - 0.01, 0.85), vmax=min(float(np.nanmax(mat_val)) + 0.005, 1.0))
+    for i, g in enumerate(gamma_order):
+        for j, c in enumerate(c_vals):
+            v = mat_val[i, j]
+            tr_v = float(piv_tr_f1.iloc[i, j])
+            is_best = (g == best_gamma_label) and np.isclose(c, best_c)
+            txt_color = "white" if v >= (float(np.nanmin(mat_val)) + float(np.nanmax(mat_val))) / 2.0 else "#0F172A"
+            star = " ★" if is_best else ""
+            ax00.text(
+                j,
+                i,
+                f"Val={v:.4f}{star}\n(Tr={tr_v:.4f})",
+                ha="center",
+                va="center",
+                fontsize=8.8,
+                fontweight="bold" if is_best else "normal",
+                color=txt_color,
+            )
+            if is_best:
+                rect = plt.Rectangle((j - 0.48, i - 0.48), 0.96, 0.96, fill=False, edgecolor="#F59E0B", linewidth=2.6)
+                ax00.add_patch(rect)
+
+    ax00.set_xticks(range(len(c_vals)))
+    ax00.set_xticklabels([f"C={c:g}" for c in c_vals], fontsize=9.5)
+    ax00.set_yticks(range(len(gamma_order)))
+    ax00.set_yticklabels([gamma_display[g] for g in gamma_order], fontsize=9.3)
+    ax00.set_xlabel("Hệ số phạt sai lề C (C lớn = phạt nặng, ít hiệu chỉnh)", fontsize=9.8)
+    ax00.set_ylabel("Tham số độ rộng hạt nhân γ (gamma)", fontsize=9.8)
+    ax00.set_title("Heatmap Validation F1-score theo (γ, C) – ★ Tối ưu", fontsize=11.3, fontweight="bold", pad=10)
+    ax00.grid(False)
+    fig.colorbar(im0, ax=ax00, fraction=0.046, pad=0.04, label="Validation F1")
+
+    # Panel (0, 1): Heatmap Overfit Gap (Train F1 − Val F1) theo (gamma, C)
+    ax01 = axes[0, 1]
+    mat_gap = piv_gap.values.astype(float)
+    im1 = ax01.imshow(mat_gap, cmap="OrRd", aspect="auto", vmin=0.0, vmax=max(float(np.nanmax(mat_gap)), 0.08))
+    piv_regime = c_gamma_sweep_df.pivot(index="gamma_param", columns="C", values="diagnosis_regime").reindex(index=gamma_order, columns=c_vals)
+    for i, g in enumerate(gamma_order):
+        for j, c in enumerate(c_vals):
+            gv = mat_gap[i, j]
+            reg_short = str(piv_regime.iloc[i, j]).split(" (")[0]
+            txt_color = "white" if gv > max(float(np.nanmax(mat_gap)), 0.08) * 0.55 else "#0F172A"
+            ax01.text(
+                j,
+                i,
+                f"{gv:+.4f}\n[{reg_short}]",
+                ha="center",
+                va="center",
+                fontsize=8.6,
+                fontweight="bold",
+                color=txt_color,
+            )
+
+    ax01.set_xticks(range(len(c_vals)))
+    ax01.set_xticklabels([f"C={c:g}" for c in c_vals], fontsize=9.5)
+    ax01.set_yticks(range(len(gamma_order)))
+    ax01.set_yticklabels([gamma_display[g] for g in gamma_order], fontsize=9.3)
+    ax01.set_xlabel("Hệ số phạt sai lề C", fontsize=9.8)
+    ax01.set_ylabel("Tham số hạt nhân γ (gamma)", fontsize=9.8)
+    ax01.set_title("Heatmap Khoảng cách Overfit (Train F1 − Val F1) & Phân vùng", fontsize=11.3, fontweight="bold", pad=10)
+    ax01.grid(False)
+    fig.colorbar(im1, ax=ax01, fraction=0.046, pad=0.04, label="Train F1 − Val F1")
+
+    # Panel (1, 0): Line chart Train F1 vs. Val F1 theo C cho từng mức gamma
+    ax10 = axes[1, 0]
+    gamma_colors = ["#2563EB", "#059669", "#DC2626", "#7C3AED"]
+    gamma_markers = ["o", "s", "^", "D"]
+    for idx, g in enumerate(gamma_order):
+        sub = c_gamma_sweep_df[c_gamma_sweep_df["gamma_param"] == g].sort_values("C")
+        col = gamma_colors[idx % len(gamma_colors)]
+        mk = gamma_markers[idx % len(gamma_markers)]
+        lbl_g = f"γ={g}"
+        ax10.plot(sub["C"], sub["train_f1"], color=col, marker=mk, linestyle="--", linewidth=1.7, alpha=0.82, label=f"{lbl_g} – Train F1")
+        ax10.plot(sub["C"], sub["val_f1"], color=col, marker=mk, linestyle="-", linewidth=2.3, label=f"{lbl_g} – Val F1")
+
+    best_row = c_gamma_sweep_df[
+        (c_gamma_sweep_df["gamma_param"] == best_gamma_label) & (np.isclose(c_gamma_sweep_df["C"], best_c))
+    ].iloc[0]
+    ax10.scatter([best_c], [best_row["val_f1"]], color="#F59E0B", edgecolor="#0F172A", s=140, marker="*", zorder=7)
+    ax10.annotate(
+        f"Vùng tối ưu: C={best_c:g}, γ={best_gamma_label}\nVal F1={best_row['val_f1']:.4f} | Gap={best_row['overfit_gap_f1']:+.4f}",
+        xy=(best_c, best_row["val_f1"]),
+        xytext=(max(best_c * 0.14, 0.12), best_row["val_f1"] - 0.068),
+        fontsize=8.5,
+        fontweight="bold",
+        color="#065F46",
+        arrowprops={"arrowstyle": "->", "color": "#059669", "lw": 1.2},
+        bbox={"boxstyle": "round,pad=0.28", "facecolor": "#DCFCE7", "edgecolor": "#059669", "alpha": 0.94},
+    )
+
+    ax10.set_xscale("log")
+    ax10.set_xticks(c_vals)
+    ax10.set_xticklabels([f"{c:g}" for c in c_vals], fontsize=9.5)
+    ax10.set_xlabel("Hệ số hiệu chỉnh C (thang log)", fontsize=9.8)
+    ax10.set_ylabel("F1-score (Train nét đứt vs. Validation nét liền)", fontsize=9.8)
+    ax10.set_ylim(min(float(c_gamma_sweep_df["val_f1"].min()) - 0.025, 0.82), 1.018)
+    ax10.set_title("Đường cong học Train vs. Val F1: Vùng Underfit – Tối ưu – Overfit", fontsize=11.3, fontweight="bold", pad=10)
+    ax10.legend(loc="lower right", fontsize=7.9, frameon=True, ncol=2)
+
+    # Panel (1, 1): Tỷ lệ Support Vectors (%SV) và Tốc độ suy luận (µs/URL) theo (C, gamma)
+    ax11 = axes[1, 1]
+    ax11_twin = ax11.twinx()
+    for idx, g in enumerate(gamma_order):
+        sub = c_gamma_sweep_df[c_gamma_sweep_df["gamma_param"] == g].sort_values("C")
+        col = gamma_colors[idx % len(gamma_colors)]
+        mk = gamma_markers[idx % len(gamma_markers)]
+        ax11.plot(sub["C"], sub["sv_ratio_pct"], color=col, marker=mk, linestyle="-", linewidth=2.2, label=f"γ={g} – %SV trên tập Train")
+        ax11_twin.plot(sub["C"], sub["infer_us_per_url"], color=col, marker=mk, linestyle=":", linewidth=1.7, alpha=0.8, label=f"γ={g} – Độ trễ (µs/URL)")
+
+    ax11.set_xscale("log")
+    ax11.set_xticks(c_vals)
+    ax11.set_xticklabels([f"{c:g}" for c in c_vals], fontsize=9.5)
+    ax11.set_xlabel("Hệ số hiệu chỉnh C (thang log)", fontsize=9.8)
+    ax11.set_ylabel("Tỷ lệ Support Vectors (% mẫu Train)", fontsize=9.8)
+    ax11_twin.set_ylabel("Thời gian suy luận trung bình (µs / URL)", fontsize=9.8, color="#475569")
+    ax11_twin.grid(False)
+    ax11.set_title("Liên hệ độ phức tạp Support Vectors (%SV) & Độ trễ suy luận", fontsize=11.3, fontweight="bold", pad=10)
+
+    h1, l1 = ax11.get_legend_handles_labels()
+    h2, l2 = ax11_twin.get_legend_handles_labels()
+    ax11.legend(h1 + h2, l1 + l2, loc="upper right", fontsize=7.6, frameon=True, ncol=2)
+
+    fig.suptitle(
+        "Mục 2.4(a) – Chẩn Đoán Overfitting & Regularization Của SVM RBF Theo Siêu Tham Số (C, γ) – Full 81D (4:1)",
+        fontsize=13.2,
+        fontweight="bold",
+        y=1.01,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+def plot_group3_svm_deployment_tradeoff(
+    deployment_tradeoff_df: pd.DataFrame,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """So sánh hiệu năng & chi phí suy luận giữa SVM RBF vs. SVM Linear trên 4 không gian đặc trưng (URL-Only vs. Full/PCA/FA)."""
+    _configure_style()
+    fig, axes = plt.subplots(1, 2, figsize=(15.4, 5.5))
+
+    space_order = ["Full_Raw_Scaled", "PCA_90pct", "FactorAnalysis_1_3", "URL_Only_Scaled"]
+    space_labels = [
+        "Full 81D\n(Tường lửa sâu)",
+        "PCA 90%\n(52D)",
+        "Factor Analysis\n(27D – 1/3 chiều)",
+        "URL-Only 55D\n(Phát hiện sớm)",
+    ]
+
+    rbf_df = (
+        deployment_tradeoff_df[deployment_tradeoff_df["kernel"] == "RBF"]
+        .set_index("feature_space")
+        .reindex(space_order)
+        .reset_index()
+    )
+    lin_df = (
+        deployment_tradeoff_df[deployment_tradeoff_df["kernel"] == "LINEAR"]
+        .set_index("feature_space")
+        .reindex(space_order)
+        .reset_index()
+    )
+
+    x = np.arange(len(space_order))
+    w = 0.34
+
+    # Panel trái: So sánh Validation F1 & ROC-AUC (RBF vs. Linear)
+    ax0 = axes[0]
+    b_rbf = ax0.bar(x - w / 2, rbf_df["val_f1"], width=w, color=COLOR_PHISHING, alpha=0.90, edgecolor="#1E293B", linewidth=0.6, label="SVM RBF (Tuned) – Val F1")
+    b_lin = ax0.bar(x + w / 2, lin_df["val_f1"], width=w, color=COLOR_LEGITIMATE, alpha=0.88, edgecolor="#1E293B", linewidth=0.6, label="SVM Linear (C=1) – Val F1")
+
+    for bars, color_txt in [(b_rbf, "#991B1B"), (b_lin, "#1E3A8A")]:
+        for bar in bars:
+            h = bar.get_height()
+            ax0.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                h + 0.004,
+                f"{h:.4f}",
+                ha="center",
+                va="bottom",
+                fontsize=8.3,
+                fontweight="bold",
+                color=color_txt,
+            )
+
+    ax0.plot(x - w / 2, rbf_df["val_roc_auc"], color="#7F1D1D", marker="D", markersize=5.5, linestyle="--", linewidth=1.6, label="SVM RBF – Val ROC-AUC")
+    ax0.plot(x + w / 2, lin_df["val_roc_auc"], color="#1D4ED8", marker="o", markersize=5.0, linestyle=":", linewidth=1.6, label="SVM Linear – Val ROC-AUC")
+
+    ax0.set_xticks(x)
+    ax0.set_xticklabels(space_labels, fontsize=9.2)
+    ax0.set_ylim(0.80, 1.025)
+    ax0.set_ylabel("F1-score / ROC-AUC (Validation 4:1)", fontsize=10.0)
+    ax0.set_title("Hiệu quả Kernel phi tuyến (RBF vs. Linear) qua 4 không gian đặc trưng", fontsize=11.3, fontweight="bold", pad=10)
+    ax0.grid(axis="x", visible=False)
+    ax0.legend(loc="lower left", fontsize=8.3, frameon=True, ncol=2)
+
+    # Panel phải: Số lượng Support Vectors & Độ trễ suy luận (µs / URL) – dùng thang log để thấy rõ chênh lệch 2-3 bậc độ lớn
+    ax1 = axes[1]
+    b_sv_rbf = ax1.bar(x - w / 2, rbf_df["infer_us_per_url"], width=w, color="#F59E0B", edgecolor="#1E293B", linewidth=0.6, label="SVM RBF – Độ trễ suy luận (µs/URL, O(n_SV·d))")
+    b_sv_lin = ax1.bar(x + w / 2, lin_df["infer_us_per_url"].clip(lower=0.1), width=w, color="#60A5FA", edgecolor="#1E293B", linewidth=0.6, label="SVM Linear – Độ trễ suy luận (µs/URL, O(d))")
+
+    ax1.set_yscale("log")
+    for bar, n_sv in zip(b_sv_rbf, rbf_df["n_support_vectors"]):
+        h = bar.get_height()
+        ax1.text(
+            bar.get_x() + bar.get_width() / 2.0,
+            h * 1.18,
+            f"{h:.1f} µs\n({int(n_sv):,} SV)",
+            ha="center",
+            va="bottom",
+            fontsize=7.9,
+            fontweight="bold",
+            color="#92400E",
+        )
+    for bar, raw_h in zip(b_sv_lin, lin_df["infer_us_per_url"]):
+        h = max(bar.get_height(), 0.1)
+        ax1.text(
+            bar.get_x() + bar.get_width() / 2.0,
+            h * 1.25,
+            f"{raw_h:.2f} µs\n(w·x+b)",
+            ha="center",
+            va="bottom",
+            fontsize=7.9,
+            fontweight="bold",
+            color="#1E3A8A",
+        )
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(space_labels, fontsize=9.2)
+    ymax_lat = max(float(deployment_tradeoff_df["infer_us_per_url"].max()), 50.0)
+    ax1.set_ylim(0.05, ymax_lat * 18.0)
+    ax1.set_ylabel("Thời gian suy luận trung bình (µs / URL – thang log)", fontsize=9.8)
+    ax1.set_title("Độ trễ suy luận & Số lượng Support Vectors (Chi phí triển khai)", fontsize=11.3, fontweight="bold", pad=10)
+    ax1.grid(axis="x", visible=False)
+    ax1.legend(loc="upper left", fontsize=8.1, frameon=True)
+
+    fig.suptitle(
+        "Mục 2.4(a, b) – Đánh Đổi Độ Chính Xác & Tốc Độ Suy Luận Của SVM Khi Triển Khai Trình Duyệt / Tường Lửa",
+        fontsize=13.0,
+        fontweight="bold",
+        y=1.03,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+# ---------------------------------------------------------------------------
+# Biểu đồ Mục 2.4(c) – Hồi quy hàm quyết định SVM RBF (Ridge vs. K-NN, Full vs. PCA 1/3)
+# ---------------------------------------------------------------------------
+
+def plot_regression_bridge_scatter(
+    primary_evals: dict,
+    y_val_class: np.ndarray,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """Vẽ lưới 2x2 Scatter `Predicted Score vs. Actual SVM Decision Score` kèm đường chuẩn y = x."""
+    _configure_style()
+    fig, axes = plt.subplots(2, 2, figsize=(14.4, 11.4))
+
+    panels = [
+        (axes[0, 0], "ridge__Full_Raw_Scaled", "Ridge Regression – Dữ liệu gốc chuẩn hóa (81D)"),
+        (axes[0, 1], "ridge__PCA_1_3_Dim", "Ridge Regression – PCA giảm còn 1/3 chiều (27D)"),
+        (axes[1, 0], "knn_regressor__Full_Raw_Scaled", "K-NN Regressor – Dữ liệu gốc chuẩn hóa (81D)"),
+        (axes[1, 1], "knn_regressor__PCA_1_3_Dim", "K-NN Regressor – PCA giảm còn 1/3 chiều (27D)"),
+    ]
+
+    legit_mask = (y_val_class == 0)
+    phish_mask = (y_val_class == 1)
+
+    # Khung nhìn chung P0.5–P99.5 giúp đối chiếu công bằng giữa 4 biểu đồ (tránh 1-2 điểm ngoại lai làm méo trục)
+    all_actual = primary_evals["ridge__Full_Raw_Scaled"].y_test_true
+    lo_a, hi_a = np.quantile(all_actual, [0.004, 0.996])
+    bound = max(abs(lo_a), abs(hi_a), 3.5)
+    bound = min(bound, 5.2)
+
+    for ax, key, title in panels:
+        ev = primary_evals[key]
+        y_act = np.clip(ev.y_test_true, -bound, bound)
+        y_prd = np.clip(ev.y_test_pred, -bound, bound)
+        m = ev.metrics_row
+
+        ax.scatter(
+            y_act[legit_mask],
+            y_prd[legit_mask],
+            c=COLOR_LEGITIMATE,
+            s=12,
+            alpha=0.42,
+            edgecolors="none",
+            label="Thực tế: Legitimate (0)",
+            rasterized=True,
+        )
+        ax.scatter(
+            y_act[phish_mask],
+            y_prd[phish_mask],
+            c=COLOR_PHISHING,
+            s=12,
+            alpha=0.42,
+            edgecolors="none",
+            label="Thực tế: Phishing (1)",
+            rasterized=True,
+        )
+
+        # Đường chuẩn y = x và trục quyết định x = 0, y = 0
+        ax.plot([-bound, bound], [-bound, bound], color="#0F172A", linestyle="--", linewidth=1.7, label="Đường chuẩn y = x")
+        ax.axhline(0.0, color="#64748B", linestyle=":", linewidth=1.1)
+        ax.axvline(0.0, color="#64748B", linestyle=":", linewidth=1.1)
+
+        ax.text(
+            0.03,
+            0.96,
+            f"Test R² = {m['test_r2']:.4f}\n"
+            f"RMSE = {m['test_rmse']:.4f} | MAE = {m['test_mae']:.4f}\n"
+            f"Khớp dấu SVM: {m['sign_agreement_svm_pct']:.2f}% (F1={m['implied_cls_f1']:.3f})",
+            transform=ax.transAxes,
+            ha="left",
+            va="top",
+            fontsize=8.6,
+            fontweight="bold",
+            color="#0F172A",
+            bbox={"boxstyle": "round,pad=0.32", "facecolor": "white", "edgecolor": "#94A3B8", "alpha": 0.94},
+        )
+
+        ax.set_xlim(-bound, bound)
+        ax.set_ylim(-bound, bound)
+        ax.set_xlabel("Giá trị hàm quyết định thực tế f_SVM(x) (Validation 4:1)", fontsize=9.8)
+        ax.set_ylabel("Giá trị dự đoán ŷ_score từ mô hình hồi quy", fontsize=9.8)
+        ax.set_title(title, fontsize=11.3, fontweight="bold", pad=10)
+        ax.legend(loc="lower right", fontsize=8.2, frameon=True)
+
+    fig.suptitle(
+        "Mục 2.4(c) – Đối Chiếu Predicted Score vs. Actual SVM RBF Decision Score (Full 81D vs. PCA 1/3 Chiều – Split 4:1)",
+        fontsize=13.2,
+        fontweight="bold",
+        y=1.01,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+def plot_regression_bridge_residuals(
+    primary_evals: dict,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """Vẽ phân tích phần dư (Residual Scatter vs. Predicted & Phân phối Histogram phần dư) cho Ridge và K-NN."""
+    _configure_style()
+    fig, axes = plt.subplots(2, 2, figsize=(15.0, 10.2))
+
+    ridge_full = primary_evals["ridge__Full_Raw_Scaled"]
+    ridge_pca = primary_evals["ridge__PCA_1_3_Dim"]
+    knn_full = primary_evals["knn_regressor__Full_Raw_Scaled"]
+    knn_pca = primary_evals["knn_regressor__PCA_1_3_Dim"]
+
+    # Hàng trên: Residual Plot (e = y_actual - y_pred theo y_pred) cho Full 81D vs. PCA 27D
+    top_specs = [
+        (axes[0, 0], ridge_full, ridge_pca, "Residual Plot – Ridge Regression (Tuyến tính L2)"),
+        (axes[0, 1], knn_full, knn_pca, "Residual Plot – K-NN Regressor (Phi tuyến lân cận)"),
+    ]
+    for ax, ev_full, ev_pca, title in top_specs:
+        x_lo, x_hi = np.quantile(ev_full.y_test_pred, [0.005, 0.995])
+        y_lo, y_hi = np.quantile(np.concatenate([ev_full.residuals_test, ev_pca.residuals_test]), [0.005, 0.995])
+        y_lim = max(abs(y_lo), abs(y_hi), 2.5)
+        y_lim = min(y_lim, 4.5)
+
+        ax.scatter(
+            np.clip(ev_full.y_test_pred, x_lo - 0.5, x_hi + 0.5),
+            np.clip(ev_full.residuals_test, -y_lim, y_lim),
+            c=COLOR_LEGITIMATE,
+            s=11,
+            alpha=0.38,
+            edgecolors="none",
+            label=f"Full 81D (RMSE={ev_full.metrics_row['test_rmse']:.3f})",
+            rasterized=True,
+        )
+        ax.scatter(
+            np.clip(ev_pca.y_test_pred, x_lo - 0.5, x_hi + 0.5),
+            np.clip(ev_pca.residuals_test, -y_lim, y_lim),
+            c=COLOR_PHISHING,
+            s=11,
+            alpha=0.34,
+            edgecolors="none",
+            label=f"PCA 1/3 – 27D (RMSE={ev_pca.metrics_row['test_rmse']:.3f})",
+            rasterized=True,
+        )
+        ax.axhline(0.0, color="#0F172A", linestyle="--", linewidth=1.6, label="Phần dư e = 0")
+        std_f = float(np.std(ev_full.residuals_test))
+        ax.axhline(2.0 * std_f, color="#D97706", linestyle=":", linewidth=1.2, label=f"±2σ Full (±{2.0 * std_f:.2f})")
+        ax.axhline(-2.0 * std_f, color="#D97706", linestyle=":", linewidth=1.2)
+
+        ax.set_ylim(-y_lim, y_lim)
+        ax.set_xlabel("Giá trị dự đoán ŷ_score", fontsize=9.8)
+        ax.set_ylabel("Phần dư e = f_SVM(x) − ŷ_score", fontsize=9.8)
+        ax.set_title(title, fontsize=11.4, fontweight="bold", pad=10)
+        ax.legend(loc="upper right", fontsize=8.2, frameon=True)
+
+    # Hàng dưới: Biểu đồ phân phối phần dư (Histogram) so sánh Full 81D vs. PCA 27D
+    bot_specs = [
+        (axes[1, 0], ridge_full, ridge_pca, "Phân phối phần dư – Ridge Regression"),
+        (axes[1, 1], knn_full, knn_pca, "Phân phối phần dư – K-NN Regressor"),
+    ]
+    for ax, ev_full, ev_pca, title in bot_specs:
+        r_full = ev_full.residuals_test
+        r_pca = ev_pca.residuals_test
+        q_lo, q_hi = np.quantile(np.concatenate([r_full, r_pca]), [0.005, 0.995])
+        b = min(max(abs(q_lo), abs(q_hi), 2.0), 3.8)
+        bins = np.linspace(-b, b, 39)
+
+        ax.hist(
+            np.clip(r_full, -b, b),
+            bins=bins,
+            density=True,
+            color=COLOR_LEGITIMATE,
+            alpha=0.52,
+            edgecolor="#1E3A8A",
+            linewidth=0.5,
+            label=f"Full 81D [μ={np.mean(r_full):+.3f}, σ={np.std(r_full):.3f}, MAE={ev_full.metrics_row['test_mae']:.3f}]",
+        )
+        ax.hist(
+            np.clip(r_pca, -b, b),
+            bins=bins,
+            density=True,
+            color=COLOR_PHISHING,
+            alpha=0.45,
+            edgecolor="#991B1B",
+            linewidth=0.5,
+            label=f"PCA 27D [μ={np.mean(r_pca):+.3f}, σ={np.std(r_pca):.3f}, MAE={ev_pca.metrics_row['test_mae']:.3f}]",
+        )
+        ax.axvline(0.0, color="#0F172A", linestyle="--", linewidth=1.6)
+        ymax = ax.get_ylim()[1]
+        ax.set_ylim(0, ymax * 1.28)
+        ax.set_xlim(-b, b)
+        ax.set_xlabel("Phần dư e = f_SVM(x) − ŷ_score", fontsize=9.8)
+        ax.set_ylabel("Mật độ xác suất (Density)", fontsize=9.8)
+        ax.set_title(title, fontsize=11.4, fontweight="bold", pad=10)
+        ax.legend(loc="upper right", fontsize=8.0, frameon=True)
+
+    fig.suptitle(
+        "Mục 2.4(c) – Phân Tích Phần Dư (Residual Plot & Phân Phối Sai Số) Trên Tập Validation 4:1",
+        fontsize=13.2,
+        fontweight="bold",
+        y=1.01,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+def plot_regression_bridge_comparison(
+    results_df: pd.DataFrame,
+    hyperparam_sweep_df: pd.DataFrame,
+    k_one_third: int,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """So sánh RMSE, R² qua 3 tỷ lệ chia (4:1, 7:3, 6:4) và độ nhạy siêu tham số (Ridge alpha, K-NN k) giữa Full 81D vs. PCA 1/3."""
+    _configure_style()
+    fig, axes = plt.subplots(2, 2, figsize=(15.4, 10.6))
+
+    split_order = ["split_4_1", "split_7_3", "split_6_4"]
+    split_labels = ["4:1 (80% – 20%)", "7:3 (70% – 30%)", "6:4 (60% – 40%)"]
+
+    series_spec = [
+        ("ridge", "Full_Raw_Scaled", "Ridge – Full 81D", "#2563EB"),
+        ("ridge", "PCA_1_3_Dim", f"Ridge – PCA 1/3 ({k_one_third}D)", "#93C5FD"),
+        ("knn_regressor", "Full_Raw_Scaled", "K-NN – Full 81D", "#DC2626"),
+        ("knn_regressor", "PCA_1_3_Dim", f"K-NN – PCA 1/3 ({k_one_third}D)", "#FCA5A5"),
+    ]
+
+    x = np.arange(len(split_order))
+    w = 0.19
+
+    # Panel (0, 0): Grouped Bar Chart Test RMSE (thấp hơn là tốt hơn)
+    ax00 = axes[0, 0]
+    for idx, (mkey, sp_name, label, color) in enumerate(series_spec):
+        sub = (
+            results_df[(results_df["model_key"] == mkey) & (results_df["feature_space"] == sp_name)]
+            .set_index("split_name")
+            .reindex(split_order)
+        )
+        vals = sub["test_rmse"].values.astype(float)
+        bars = ax00.bar(x + (idx - 1.5) * w, vals, width=w, color=color, edgecolor="#1E293B", linewidth=0.55, label=label)
+        for bar, v in zip(bars, vals):
+            ax00.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                v + 0.015,
+                f"{v:.3f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.6,
+                fontweight="bold",
+                color="#0F172A",
+            )
+    ymax_rmse = float(results_df["test_rmse"].max())
+    ax00.set_xticks(x)
+    ax00.set_xticklabels(split_labels, fontsize=9.4)
+    ax00.set_ylim(0, ymax_rmse * 1.28)
+    ax00.set_ylabel("Test RMSE (thấp hơn = xấp xỉ chính xác hơn)", fontsize=9.8)
+    ax00.set_title("So sánh Test RMSE: Full 81D vs. PCA 1/3 qua 3 tỷ lệ chia", fontsize=11.3, fontweight="bold", pad=10)
+    ax00.grid(axis="x", visible=False)
+    ax00.legend(loc="upper right", fontsize=8.0, frameon=True, ncol=2)
+
+    # Panel (0, 1): Grouped Bar Chart Test R² (cao hơn là tốt hơn)
+    ax01 = axes[0, 1]
+    for idx, (mkey, sp_name, label, color) in enumerate(series_spec):
+        sub = (
+            results_df[(results_df["model_key"] == mkey) & (results_df["feature_space"] == sp_name)]
+            .set_index("split_name")
+            .reindex(split_order)
+        )
+        vals = sub["test_r2"].values.astype(float)
+        bars = ax01.bar(x + (idx - 1.5) * w, vals, width=w, color=color, edgecolor="#1E293B", linewidth=0.55, label=label)
+        for bar, v in zip(bars, vals):
+            ax01.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                v + 0.012,
+                f"{v:.3f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.6,
+                fontweight="bold",
+                color="#0F172A",
+            )
+    ax01.set_xticks(x)
+    ax01.set_xticklabels(split_labels, fontsize=9.4)
+    ax01.set_ylim(0.50, 1.12)
+    ax01.set_ylabel("Test R² (hệ số xác định – gần 1.0 càng tốt)", fontsize=9.8)
+    ax01.set_title("So sánh Test R²: Full 81D vs. PCA 1/3 qua 3 tỷ lệ chia", fontsize=11.3, fontweight="bold", pad=10)
+    ax01.grid(axis="x", visible=False)
+    ax01.legend(loc="upper right", fontsize=8.0, frameon=True, ncol=2)
+
+    # Panel (1, 0): Khảo sát Ridge Regression theo alpha (Full 81D vs. PCA 27D)
+    ax10 = axes[1, 0]
+    r_full = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "Ridge") & (hyperparam_sweep_df["feature_space"] == "Full_Raw_Scaled")].sort_values("param_value")
+    r_pca = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "Ridge") & (hyperparam_sweep_df["feature_space"] == "PCA_1_3_Dim")].sort_values("param_value")
+
+    ax10.plot(r_full["param_value"], r_full["train_r2"], color=COLOR_LEGITIMATE, marker="o", linestyle="--", linewidth=1.7, alpha=0.8, label="Full 81D – Train R²")
+    ax10.plot(r_full["param_value"], r_full["test_r2"], color=COLOR_LEGITIMATE, marker="o", linestyle="-", linewidth=2.3, label="Full 81D – Test R²")
+    ax10.plot(r_pca["param_value"], r_pca["train_r2"], color=COLOR_PHISHING, marker="s", linestyle="--", linewidth=1.7, alpha=0.8, label=f"PCA {k_one_third}D – Train R²")
+    ax10.plot(r_pca["param_value"], r_pca["test_r2"], color=COLOR_PHISHING, marker="s", linestyle="-", linewidth=2.3, label=f"PCA {k_one_third}D – Test R²")
+
+    ax10.set_xscale("log")
+    ax10.set_xlabel("Hệ số phạt L2 của Ridge (alpha – thang log)", fontsize=9.8)
+    ax10.set_ylabel("Hệ số xác định R² (Train vs. Test)", fontsize=9.8)
+    r_min = float(min(r_full["test_r2"].min(), r_pca["test_r2"].min()))
+    r_max = float(max(r_full["train_r2"].max(), r_pca["train_r2"].max()))
+    ax10.set_ylim(max(r_min - 0.04, 0.50), min(r_max + 0.05, 1.0))
+    ax10.set_title("Độ nhạy Ridge Regression theo L2 alpha (Full 81D vs. PCA 1/3)", fontsize=11.3, fontweight="bold", pad=10)
+    ax10.legend(loc="lower left", fontsize=8.1, frameon=True, ncol=2)
+
+    # Panel (1, 1): Khảo sát K-NN Regressor theo k (distance vs. uniform, Full 81D vs. PCA 27D)
+    ax11 = axes[1, 1]
+    k_full_d = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "KNN_distance") & (hyperparam_sweep_df["feature_space"] == "Full_Raw_Scaled")].sort_values("param_value")
+    k_pca_d = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "KNN_distance") & (hyperparam_sweep_df["feature_space"] == "PCA_1_3_Dim")].sort_values("param_value")
+    k_full_u = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "KNN_uniform") & (hyperparam_sweep_df["feature_space"] == "Full_Raw_Scaled")].sort_values("param_value")
+    k_pca_u = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "KNN_uniform") & (hyperparam_sweep_df["feature_space"] == "PCA_1_3_Dim")].sort_values("param_value")
+
+    ax11.plot(k_full_d["param_value"], k_full_d["test_r2"], color=COLOR_PHISHING, marker="o", linestyle="-", linewidth=2.3, label="Full 81D – Distance (Test R²)")
+    ax11.plot(k_pca_d["param_value"], k_pca_d["test_r2"], color="#D97706", marker="s", linestyle="-", linewidth=2.3, label=f"PCA {k_one_third}D – Distance (Test R²)")
+    ax11.plot(k_full_u["param_value"], k_full_u["test_r2"], color=COLOR_LEGITIMATE, marker="^", linestyle="--", linewidth=1.9, label="Full 81D – Uniform (Test R²)")
+    ax11.plot(k_pca_u["param_value"], k_pca_u["test_r2"], color="#059669", marker="D", linestyle="--", linewidth=1.9, label=f"PCA {k_one_third}D – Uniform (Test R²)")
+
+    ax11.set_xticks(k_full_d["param_value"].astype(int).tolist())
+    ax11.set_xlabel("Số lân cận gần nhất (k)", fontsize=9.8)
+    ax11.set_ylabel("Test R² (Validation 4:1)", fontsize=9.8)
+    k_min = float(min(k_full_u["test_r2"].min(), k_pca_u["test_r2"].min()))
+    k_max = float(max(k_full_d["test_r2"].max(), k_pca_d["test_r2"].max()))
+    ax11.set_ylim(max(k_min - 0.04, 0.55), min(k_max + 0.04, 1.0))
+    ax11.set_title("Độ nhạy K-NN Regressor theo số lân cận k & trọng số (Full vs. PCA 1/3)", fontsize=11.3, fontweight="bold", pad=10)
+    ax11.legend(loc="lower right", fontsize=8.0, frameon=True)
+
+    fig.suptitle(
+        f"Mục 2.4(c) – So Sánh Hiệu Năng Hồi Quy Hàm Quyết Định SVM RBF: Dữ Liệu Gốc (81D) vs. PCA 1/3 Chiều ({k_one_third}D)",
+        fontsize=13.2,
+        fontweight="bold",
+        y=1.01,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+# ---------------------------------------------------------------------------
+# Biểu đồ Tổng Hợp Toàn Dự Án – Đối Sánh 04 Mô Hình Chủ Lực (Nhóm 1, 2, 3)
+# ---------------------------------------------------------------------------
+
+def plot_all_classifiers_f1_auc_comparison(
+    summary_df: pd.DataFrame,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """So sánh tổng hợp F1-score, ROC-AUC, Overfit Gap và độ ổn định qua 3 tỷ lệ chia cho 4 mô hình chủ lực."""
+    _configure_style()
+    fig, axes = plt.subplots(2, 2, figsize=(16.0, 11.2))
+
+    model_order = [
+        "Gaussian Naïve Bayes",
+        "Decision Tree (Pruned)",
+        "Logistic Regression (L2)",
+        "SVM (Kernel RBF)",
+    ]
+    model_short = [
+        "Gaussian NB\n(N1 – Sinh)",
+        "Decision Tree\n(N1 – Phi tuyến)",
+        "Logistic Reg L2\n(N2 – Tuyến tính)",
+        "SVM Kernel RBF\n(N3 – Lề cực đại)",
+    ]
+    space_specs = [
+        ("Full_Raw_Scaled", "Gốc Full (81D)", "#DC2626"),
+        ("PCA_90pct", "PCA 90% (52D)", "#2563EB"),
+        ("FactorAnalysis_1_3", "FA 1/3 (27D)", "#059669"),
+        ("URL_Only_Scaled", "URL-Only (55D)", "#D97706"),
+    ]
+
+    df_4_1 = summary_df[summary_df["split_name"] == "split_4_1"].copy()
+    x = np.arange(len(model_order))
+    w = 0.19
+
+    # Panel (0, 0): So sánh Validation F1-score (Gốc vs. Giảm chiều vs. URL-Only) trên 4:1
+    ax00 = axes[0, 0]
+    for idx, (sp_key, sp_lbl, col) in enumerate(space_specs):
+        sub = df_4_1[df_4_1["feature_space"] == sp_key].set_index("model_canonical").reindex(model_order)
+        vals = sub["val_f1"].values.astype(float)
+        bars = ax00.bar(x + (idx - 1.5) * w, vals, width=w, color=col, alpha=0.90, edgecolor="#1E293B", linewidth=0.5, label=sp_lbl)
+        for bar, v in zip(bars, vals):
+            ax00.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                v + 0.008,
+                f"{v:.3f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.3,
+                fontweight="bold",
+                color="#0F172A",
+            )
+    ax00.set_xticks(x)
+    ax00.set_xticklabels(model_short, fontsize=9.0)
+    ax00.set_ylim(0.55, 1.07)
+    ax00.set_ylabel("Validation F1-score (Split 4:1)", fontsize=9.8)
+    ax00.set_title("So sánh Validation F1-score: Dữ liệu gốc vs. Giảm chiều & URL-Only", fontsize=11.3, fontweight="bold", pad=10)
+    ax00.grid(axis="x", visible=False)
+    ax00.legend(loc="upper left", fontsize=8.1, frameon=True, ncol=2)
+
+    # Panel (0, 1): So sánh Validation ROC-AUC (Gốc vs. Giảm chiều vs. URL-Only) trên 4:1
+    ax01 = axes[0, 1]
+    for idx, (sp_key, sp_lbl, col) in enumerate(space_specs):
+        sub = df_4_1[df_4_1["feature_space"] == sp_key].set_index("model_canonical").reindex(model_order)
+        vals = sub["val_roc_auc"].values.astype(float)
+        bars = ax01.bar(x + (idx - 1.5) * w, vals, width=w, color=col, alpha=0.90, edgecolor="#1E293B", linewidth=0.5, label=sp_lbl)
+        for bar, v in zip(bars, vals):
+            ax01.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                v + 0.004,
+                f"{v:.3f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.3,
+                fontweight="bold",
+                color="#0F172A",
+            )
+    ax01.set_xticks(x)
+    ax01.set_xticklabels(model_short, fontsize=9.0)
+    ax01.set_ylim(0.82, 1.045)
+    ax01.set_ylabel("Validation ROC-AUC (Split 4:1)", fontsize=9.8)
+    ax01.set_title("So sánh Validation ROC-AUC: Dữ liệu gốc vs. Giảm chiều & URL-Only", fontsize=11.3, fontweight="bold", pad=10)
+    ax01.grid(axis="x", visible=False)
+    ax01.legend(loc="upper left", fontsize=8.1, frameon=True, ncol=2)
+
+    # Panel (1, 0): Đối chiếu Train F1 vs. Val F1 & Chênh lệch Overfit (Full 81D – 4:1)
+    ax10 = axes[1, 0]
+    full_4_1 = df_4_1[df_4_1["feature_space"] == "Full_Raw_Scaled"].set_index("model_canonical").reindex(model_order)
+    w2 = 0.34
+    b_tr = ax10.bar(x - w2 / 2, full_4_1["train_f1"], width=w2, color="#93C5FD", edgecolor="#1E3A8A", linewidth=0.7, label="Train F1-score")
+    b_va = ax10.bar(x + w2 / 2, full_4_1["val_f1"], width=w2, color=COLOR_PHISHING, alpha=0.90, edgecolor="#7F1D1D", linewidth=0.7, label="Validation F1-score")
+
+    for i, (tr_v, va_v, gap_v) in enumerate(zip(full_4_1["train_f1"], full_4_1["val_f1"], full_4_1["overfit_gap_f1"])):
+        ax10.text(i - w2 / 2, tr_v + 0.008, f"{tr_v:.3f}", ha="center", va="bottom", fontsize=8.2, fontweight="bold", color="#1E3A8A")
+        ax10.text(i + w2 / 2, va_v + 0.008, f"{va_v:.3f}", ha="center", va="bottom", fontsize=8.2, fontweight="bold", color="#991B1B")
+        ax10.text(
+            i,
+            max(tr_v, va_v) + 0.042,
+            f"Gap={gap_v:+.3f}",
+            ha="center",
+            va="bottom",
+            fontsize=8.2,
+            fontweight="bold",
+            color="#0F172A",
+            bbox={"boxstyle": "round,pad=0.2", "facecolor": "#FEF3C7", "edgecolor": "#D97706", "alpha": 0.92},
+        )
+    ax10.set_xticks(x)
+    ax10.set_xticklabels(model_short, fontsize=9.0)
+    ax10.set_ylim(0.55, 1.11)
+    ax10.set_ylabel("F1-score (Train vs. Validation – Full 81D)", fontsize=9.8)
+    ax10.set_title("Chẩn đoán Overfitting / Underfitting giữa 4 mô hình đã hiệu chỉnh (Full 81D)", fontsize=11.3, fontweight="bold", pad=10)
+    ax10.grid(axis="x", visible=False)
+    ax10.legend(loc="upper left", fontsize=8.5, frameon=True)
+
+    # Panel (1, 1): Độ ổn định Val F1 qua đủ 3 tỷ lệ chia (4:1, 7:3, 6:4) – Full 81D (nét liền) vs. PCA 90% (nét đứt)
+    ax11 = axes[1, 1]
+    split_order = ["split_4_1", "split_7_3", "split_6_4"]
+    split_x = np.arange(len(split_order))
+    split_labels = ["4:1 (80% – 20%)", "7:3 (70% – 30%)", "6:4 (60% – 40%)"]
+
+    model_palette = {
+        "Gaussian Naïve Bayes": ("#64748B", "v"),
+        "Decision Tree (Pruned)": ("#059669", "^"),
+        "Logistic Regression (L2)": ("#2563EB", "s"),
+        "SVM (Kernel RBF)": ("#DC2626", "o"),
+    }
+    for m_name in model_order:
+        col, mk = model_palette[m_name]
+        short_lbl = m_name.replace(" (Pruned)", "").replace(" (L2)", "").replace(" (Kernel RBF)", " RBF")
+        sub_full = summary_df[(summary_df["model_canonical"] == m_name) & (summary_df["feature_space"] == "Full_Raw_Scaled")].set_index("split_name").reindex(split_order)
+        sub_pca = summary_df[(summary_df["model_canonical"] == m_name) & (summary_df["feature_space"] == "PCA_90pct")].set_index("split_name").reindex(split_order)
+        ax11.plot(split_x, sub_full["val_f1"], color=col, marker=mk, linestyle="-", linewidth=2.3, markersize=6.5, label=f"{short_lbl} – Full 81D")
+        ax11.plot(split_x, sub_pca["val_f1"], color=col, marker=mk, linestyle="--", linewidth=1.7, markersize=5.5, alpha=0.78, label=f"{short_lbl} – PCA 90%")
+
+    ax11.set_xticks(split_x)
+    ax11.set_xticklabels(split_labels, fontsize=9.5)
+    ax11.set_ylim(0.58, 1.01)
+    ax11.set_ylabel("Validation F1-score", fontsize=9.8)
+    ax11.set_xlabel("Tỷ lệ chia phân tầng Train : Validation", fontsize=9.8)
+    ax11.set_title("Độ ổn định hiệu năng qua 3 tỷ lệ chia (4:1, 7:3, 6:4 – Gốc vs. PCA 90%)", fontsize=11.3, fontweight="bold", pad=10)
+    ax11.legend(loc="center right", bbox_to_anchor=(0.99, 0.34), fontsize=7.8, frameon=True, ncol=2)
+
+    fig.suptitle(
+        "Tổng Hợp Mục 2.4 – Đối Sánh Toàn Diện 04 Mô Hình Phân Loại Chủ Lực (Nhóm 1, 2, 3 – Gốc vs. Giảm Chiều)",
+        fontsize=13.5,
+        fontweight="bold",
+        y=1.01,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)
+
+
+def plot_all_classifiers_accuracy_latency_tradeoff(
+    summary_df: pd.DataFrame,
+    out_path: Path,
+    dpi: int = DEFAULT_DPI,
+) -> None:
+    """Vẽ biểu đồ đánh đổi Độ chính xác (F1/Recall) – Tốc độ suy luận & Đề xuất Kiến trúc Triển khai 2 Tầng."""
+    _configure_style()
+    fig, axes = plt.subplots(1, 2, figsize=(16.2, 6.4), gridspec_kw={"width_ratios": [1.22, 1.0]})
+
+    # Lấy trung bình qua 3 tỷ lệ chia để thời gian suy luận (µs/URL) và F1/Recall cực kỳ ổn định, không nhiễu đơn lẻ
+    agg = (
+        summary_df.groupby(["feature_space", "model_canonical"], as_index=False)
+        .agg(
+            val_f1=("val_f1", "mean"),
+            val_recall=("val_recall", "mean"),
+            val_fpr=("val_fpr", "mean"),
+            val_roc_auc=("val_roc_auc", "mean"),
+            infer_us_per_url=("infer_us_per_url", "mean"),
+        )
+    )
+    # Lấy số liệu chuẩn split_4_1 cho nhãn chú thích nhất quán với bảng chính, dùng trung bình độ trễ 3 splits cho trục X ổn định
+    df_4_1 = summary_df[summary_df["split_name"] == "split_4_1"][
+        ["feature_space", "model_canonical", "val_f1", "val_recall", "val_fpr", "val_roc_auc"]
+    ].merge(
+        agg[["feature_space", "model_canonical", "infer_us_per_url"]],
+        on=["feature_space", "model_canonical"],
+        how="left",
+    )
+
+    # Panel trái: Pareto Trade-off (Latency log-scale vs. Validation F1) với 2 vùng triển khai rõ rệt
+    ax0 = axes[0]
+
+    # Tô nền 2 vùng kiến trúc triển khai
+    ax0.axvspan(0.10, 2.2, ymin=0.45, ymax=0.98, color="#DCFCE7", alpha=0.55, zorder=0)
+    ax0.axvspan(55.0, 250.0, ymin=0.66, ymax=0.98, color="#FEE2E2", alpha=0.55, zorder=0)
+    ax0.text(
+        0.115,
+        1.024,
+        "VÙNG TẦNG 1 – TRÌNH DUYỆT / EDGE (< 2 µs/URL)\nPhản hồi tức thời, lọc sớm bằng đặc trưng URL",
+        fontsize=8.2,
+        fontweight="bold",
+        color="#166534",
+        va="top",
+        ha="left",
+    )
+    ax0.text(
+        245.0,
+        1.024,
+        "VÙNG TẦNG 2 – TƯỜNG LỬA DOANH NGHIỆP\nKiểm tra sâu Full 81D / PCA 90% (F1 > 95.5%)",
+        fontsize=8.2,
+        fontweight="bold",
+        color="#991B1B",
+        va="top",
+        ha="right",
+    )
+
+    model_colors = {
+        "Gaussian Naïve Bayes": "#64748B",
+        "Decision Tree (Pruned)": "#059669",
+        "Logistic Regression (L2)": "#2563EB",
+        "SVM (Kernel RBF)": "#DC2626",
+    }
+    space_markers = {
+        "Full_Raw_Scaled": ("o", "Full 81D (URL+HTML+Ext)", 125),
+        "PCA_90pct": ("D", "PCA 90% (52D)", 95),
+        "URL_Only_Scaled": ("^", "URL-Only (55D – Phát hiện sớm)", 115),
+    }
+
+    # Vị trí offset thủ công tinh chỉnh cho từng điểm quan trọng để tuyệt đối không đè chữ
+    label_offsets: dict[tuple[str, str], tuple[float, float, str]] = {
+        ("Full_Raw_Scaled", "SVM (Kernel RBF)"): (-18, 6, "right"),
+        ("PCA_90pct", "SVM (Kernel RBF)"): (-18, -22, "right"),
+        ("URL_Only_Scaled", "SVM (Kernel RBF)"): (-12, -22, "right"),
+        ("Full_Raw_Scaled", "Logistic Regression (L2)"): (12, 10, "left"),
+        ("Full_Raw_Scaled", "Decision Tree (Pruned)"): (12, -16, "left"),
+        ("URL_Only_Scaled", "Decision Tree (Pruned)"): (12, 4, "left"),
+        ("URL_Only_Scaled", "Logistic Regression (L2)"): (12, -16, "left"),
+        ("Full_Raw_Scaled", "Gaussian Naïve Bayes"): (10, 6, "left"),
+        ("URL_Only_Scaled", "Gaussian Naïve Bayes"): (12, -6, "left"),
+    }
+
+    for sp_key, (mk, _, sz) in space_markers.items():
+        sub = df_4_1[df_4_1["feature_space"] == sp_key]
+        for _, r in sub.iterrows():
+            m_name = r["model_canonical"]
+            col = model_colors[m_name]
+            x_lat = float(r["infer_us_per_url"])
+            y_f1 = float(r["val_f1"])
+            ax0.scatter(
+                [x_lat],
+                [y_f1],
+                c=col,
+                marker=mk,
+                s=sz,
+                edgecolors="#0F172A",
+                linewidth=1.1,
+                zorder=5,
+            )
+            key = (sp_key, m_name)
+            if key in label_offsets:
+                dx, dy, ha = label_offsets[key]
+                short_m = (
+                    m_name.replace("Gaussian Naïve Bayes", "GNB")
+                    .replace("Decision Tree (Pruned)", "DT Pruned")
+                    .replace("Logistic Regression (L2)", "LogReg L2")
+                    .replace("SVM (Kernel RBF)", "SVM RBF")
+                )
+                sp_tag = {"Full_Raw_Scaled": "Full", "PCA_90pct": "PCA90", "URL_Only_Scaled": "URL"}[sp_key]
+                ax0.annotate(
+                    f"{short_m} [{sp_tag}]\nF1={y_f1:.3f} | {x_lat:.1f} µs",
+                    xy=(x_lat, y_f1),
+                    xytext=(dx, dy),
+                    textcoords="offset points",
+                    ha=ha,
+                    va="center",
+                    fontsize=7.6,
+                    fontweight="bold" if (m_name == "SVM (Kernel RBF)" and sp_key == "Full_Raw_Scaled") or sp_key == "URL_Only_Scaled" and m_name in ("Decision Tree (Pruned)", "Logistic Regression (L2)") else "normal",
+                    color="#0F172A",
+                    arrowprops={"arrowstyle": "-", "color": "#64748B", "lw": 0.75},
+                )
+
+    # Đường nối minh họa luồng leo thang Kiến trúc 2 Tầng: URL-Only (Trình duyệt) -> SVM RBF Full (Tường lửa)
+    t1_pt = df_4_1[(df_4_1["feature_space"] == "URL_Only_Scaled") & (df_4_1["model_canonical"] == "Logistic Regression (L2)")].iloc[0]
+    t2_pt = df_4_1[(df_4_1["feature_space"] == "Full_Raw_Scaled") & (df_4_1["model_canonical"] == "SVM (Kernel RBF)")].iloc[0]
+    ax0.annotate(
+        "",
+        xy=(float(t2_pt["infer_us_per_url"]) * 0.85, float(t2_pt["val_f1"]) - 0.004),
+        xytext=(float(t1_pt["infer_us_per_url"]) * 1.45, float(t1_pt["val_f1"]) + 0.008),
+        arrowprops={"arrowstyle": "->,head_width=0.35,head_length=0.45", "color": "#7C3AED", "lw": 2.0, "ls": "--", "connectionstyle": "arc3,rad=-0.16"},
+        zorder=4,
+    )
+    ax0.text(
+        7.5,
+        0.875,
+        "Luồng leo thang 2 Tầng\n(Chuyển URL nghi ngờ\nlên Tường lửa SVM RBF)",
+        fontsize=8.0,
+        fontweight="bold",
+        color="#5B21B6",
+        ha="center",
+        bbox={"boxstyle": "round,pad=0.25", "facecolor": "#F5F3FF", "edgecolor": "#7C3AED", "alpha": 0.94},
+    )
+
+    from matplotlib.lines import Line2D
+
+    legend_handles = [
+        Line2D([0], [0], marker="o", color="w", markerfacecolor="#475569", markeredgecolor="#0F172A", markersize=8, label="Full 81D (Tường lửa)"),
+        Line2D([0], [0], marker="D", color="w", markerfacecolor="#475569", markeredgecolor="#0F172A", markersize=7, label="PCA 90% (52D)"),
+        Line2D([0], [0], marker="^", color="w", markerfacecolor="#475569", markeredgecolor="#0F172A", markersize=8, label="URL-Only 55D (Trình duyệt)"),
+    ]
+    ax0.legend(handles=legend_handles, loc="lower right", fontsize=8.1, frameon=True)
+    ax0.set_xscale("log")
+    ax0.set_xlim(0.10, 260.0)
+    ax0.set_ylim(0.59, 1.036)
+    ax0.set_xlabel("Thời gian suy luận trung bình (µs / URL – thang log, càng trái càng nhanh)", fontsize=9.8)
+    ax0.set_ylabel("Validation F1-score (càng cao càng chính xác)", fontsize=9.8)
+    ax0.set_title("Đường biên đánh đổi Độ chính xác (F1) vs. Tốc độ suy luận", fontsize=11.4, fontweight="bold", pad=10)
+
+    # Panel phải: Đối chiếu Recall (Bắt Phishing), Specificity (1 − FPR) & Vai trò trong Kiến trúc 2 Tầng
+    ax1 = axes[1]
+    tier_candidates = [
+        ("URL_Only_Scaled", "Logistic Regression (L2)", "Tầng 1: LogReg L2\n[URL-Only 55D]"),
+        ("URL_Only_Scaled", "Decision Tree (Pruned)", "Tầng 1: DT Pruned\n[URL-Only 55D]"),
+        ("Full_Raw_Scaled", "Logistic Regression (L2)", "Dự phòng: LogReg L2\n[Full 81D]"),
+        ("PCA_90pct", "SVM (Kernel RBF)", "Tầng 2 gọn: SVM RBF\n[PCA 90% – 52D]"),
+        ("Full_Raw_Scaled", "SVM (Kernel RBF)", "Tầng 2 chính: SVM RBF\n[Full 81D]"),
+    ]
+    rows_p = []
+    for sp_k, m_k, lbl in tier_candidates:
+        r = df_4_1[(df_4_1["feature_space"] == sp_k) & (df_4_1["model_canonical"] == m_k)].iloc[0]
+        rows_p.append(
+            {
+                "label": lbl,
+                "recall": float(r["val_recall"]) * 100.0,
+                "spec": (1.0 - float(r["val_fpr"])) * 100.0,
+                "f1": float(r["val_f1"]) * 100.0,
+                "lat": float(r["infer_us_per_url"]),
+            }
+        )
+    p_df = pd.DataFrame(rows_p)
+    y_pos = np.arange(len(p_df))
+    h = 0.25
+
+    b_rec = ax1.barh(y_pos + h, p_df["recall"], height=h, color=COLOR_PHISHING, alpha=0.90, edgecolor="#1E293B", linewidth=0.5, label="Recall – Bắt trúng Phishing (%)")
+    b_spc = ax1.barh(y_pos, p_df["spec"], height=h, color=COLOR_LEGITIMATE, alpha=0.88, edgecolor="#1E293B", linewidth=0.5, label="Specificity (1−FPR) – Tránh chặn nhầm (%)")
+    b_f1 = ax1.barh(y_pos - h, p_df["f1"], height=h, color="#059669", alpha=0.88, edgecolor="#1E293B", linewidth=0.5, label="F1-score tổng hợp (%)")
+
+    for i, r in p_df.iterrows():
+        ax1.text(r["recall"] + 0.4, i + h, f"{r['recall']:.1f}%", va="center", ha="left", fontsize=7.6, fontweight="bold", color="#991B1B")
+        ax1.text(r["spec"] + 0.4, i, f"{r['spec']:.1f}%", va="center", ha="left", fontsize=7.6, fontweight="bold", color="#1E3A8A")
+        ax1.text(r["f1"] + 0.4, i - h, f"{r['f1']:.1f}%  ({r['lat']:.1f} µs)", va="center", ha="left", fontsize=7.6, fontweight="bold", color="#065F46")
+
+    ax1.set_yticks(y_pos)
+    ax1.set_yticklabels(p_df["label"], fontsize=8.8, fontweight="bold")
+    ax1.set_xlim(75.0, 108.5)
+    ax1.set_xlabel("Hiệu năng đánh giá trên tập Validation 4:1 (%)", fontsize=9.8)
+    ax1.set_title("Chỉ số vận hành cho Kiến trúc Lai 2 Tầng (Trình duyệt + Tường lửa)", fontsize=11.3, fontweight="bold", pad=10)
+    ax1.grid(axis="y", visible=False)
+    ax1.legend(loc="lower right", fontsize=7.8, frameon=True)
+
+    fig.suptitle(
+        "Tổng Hợp Mục 2.4 – Đánh Đổi Độ Chính Xác vs. Tốc Độ Suy Luận & Đề Xuất Kiến Trúc Triển Khai 2 Tầng",
+        fontsize=13.3,
+        fontweight="bold",
+        y=1.02,
+    )
+    fig.tight_layout()
+    save_figure(fig, out_path, dpi=dpi)

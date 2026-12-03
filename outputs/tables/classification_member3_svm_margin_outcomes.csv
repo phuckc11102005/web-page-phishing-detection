@@ -1,0 +1,5 @@
+﻿outcome,count,pct_of_val,mean_decision_score,median_decision_score,in_margin_pct,mean_length_url,mean_page_rank,mean_google_index,mean_nb_hyperlinks,mean_domain_age,mean_phish_hints,mean_ratio_digits_url
+TN (Legit đúng),1102,48.21,-2.1522,-2.1697,13.25,48.676,4.578,0.181,142.718,5324.953,0.037,0.023
+FP (Chặn nhầm web sạch),41,1.79,0.7495,0.6338,80.49,62.561,2.683,0.61,34.463,3201.415,0.244,0.052
+FN (Bỏ lọt phishing),43,1.88,-0.7842,-0.6795,65.12,38.047,2.767,0.256,90.791,3128.395,0.023,0.028
+TP (Phishing đúng),1100,48.12,1.8335,1.7531,16.0,77.297,1.839,0.916,30.342,2931.248,0.649,0.088

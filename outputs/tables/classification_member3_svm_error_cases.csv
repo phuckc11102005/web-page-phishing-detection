@@ -1,0 +1,17 @@
+﻿error_type,url_preview,decision_score,inside_margin,length_url,page_rank,google_index,nb_hyperlinks,domain_age,phish_hints
+FP (Chặn nhầm web sạch),http://dick-of.cubehost.ru/archive/2015/1.php?n=25&id=128520,2.5473,False,60,0,1,1,1408,0
+FP (Chặn nhầm web sạch),http://hentaimovies.ex-prom.ru/archive/index.php?n=25&id=113765,2.5057,False,63,0,1,21,610,0
+FP (Chặn nhầm web sạch),https://www.unlimitedrecharge.com/Views/Home/Main.aspx,2.0843,False,54,1,1,111,3573,1
+FP (Chặn nhầm web sạch),http://www.tetraining.net/r/infofile/home.html,2.044,False,46,0,1,0,-1,0
+FP (Chặn nhầm web sạch),http://goldcompass.ru/web/search/Latency%20Stage%20Psychology,1.4592,False,61,0,1,0,-2,0
+FP (Chặn nhầm web sạch),http://turismo.biella.it/on-line/Home.html,1.4351,False,42,2,1,80,3830,0
+FP (Chặn nhầm web sạch),http://publishing.cdlib.org/ucpressebooks/view?docId=ft009nb0c...,1.2988,False,75,5,0,0,8202,1
+FP (Chặn nhầm web sạch),https://shopomatic.ru/item/171797344020,1.1171,False,39,2,1,190,-2,0
+FN (Bỏ lọt web lừa đảo),http://www.progarchives.com/album.asp?id=61737,-2.0983,False,46,5,0,143,6678,0
+FN (Bỏ lọt web lừa đảo),https://vk.youhack.info,-1.8946,False,23,2,0,417,-1,0
+FN (Bỏ lọt web lừa đảo),https://www.fortrader.com/,-1.7634,False,26,1,0,9,6156,0
+FN (Bỏ lọt web lừa đảo),http://www.vintostal.pl/,-1.7198,False,24,0,0,14,2303,0
+FN (Bỏ lọt web lừa đảo),https://www.kidskitchen.ru,-1.5709,False,26,0,0,43,862,0
+FN (Bỏ lọt web lừa đảo),http://banrisul.com.br/bob/link/bobw00hn_conteudo_detalhe2.asp...,-1.3941,False,75,4,0,371,-1,0
+FN (Bỏ lọt web lừa đảo),https://www.namikeystonepa.org/xanax/,-1.3876,False,37,3,0,13,1154,0
+FN (Bỏ lọt web lừa đảo),http://botforbyks.blogspot.ru/,-1.3792,False,30,2,0,197,5442,0

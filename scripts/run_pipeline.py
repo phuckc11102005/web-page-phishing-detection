@@ -13,15 +13,18 @@ if str(REPO_ROOT) not in sys.path:
 
 from src.config import load_config
 from src.classification.classifiers import (
+    run_all_classifiers_summary_stage,
     run_group1_classification_stage,
     run_group2_logreg_stage,
+    run_group3_svm_stage,
 )
 from src.clustering.cluster_models import run_clustering_stage
 from src.data.preprocess import run_preprocessing_stage
 from src.features.dimensionality_reduction import run_dimred_stage
+from src.regression_bridge.score_regression import run_regression_bridge_stage
 
 STAGES = ("all", "preprocess", "dimred", "cluster", "classify", "regress")
-CLASSIFY_GROUPS = ("all", "group1", "group2")
+CLASSIFY_GROUPS = ("all", "group1", "group2", "group3", "summary")
 
 
 def parse_args() -> argparse.Namespace:
@@ -38,7 +41,7 @@ def parse_args() -> argparse.Namespace:
         "--group",
         choices=CLASSIFY_GROUPS,
         default="all",
-        help="Nhóm mô hình phân loại cần chạy khi --stage classify/all (group1, group2 hoặc all).",
+        help="Nhóm mô hình phân loại cần chạy khi --stage classify/all (group1, group2, group3 hoặc all).",
     )
     parser.add_argument(
         "--config",
@@ -218,6 +221,65 @@ def _print_group2_logreg_summary(artifacts) -> None:
     print("==================================================================================\n")
 
 
+def _print_group3_svm_summary(artifacts) -> None:
+    print("\n========= TÓM TẮT GIAI ĐOẠN 2.4 – PHÂN LOẠI NHÓM 3 (SVM RBF & SVM LINEAR) =========")
+    print(
+        f"- Cấu hình SVM RBF tối ưu (4:1 Full 81D): "
+        f"C={artifacts.best_c:g}, gamma={artifacts.best_gamma}"
+    )
+    df_4_1 = artifacts.all_scenarios_df[artifacts.all_scenarios_df["split_name"] == "split_4_1"]
+    print("- Kết quả trên kịch bản chuẩn 4:1 (80% - 20%):")
+    for _, row in df_4_1.iterrows():
+        print(
+            f"    + [{row['feature_space']:18s}] {row['model']:44s} | "
+            f"TrF1={row['train_f1']:.4f} | ValF1={row['val_f1']:.4f} | "
+            f"Gap={row['overfit_gap_f1']:+.4f} | AUC={row['val_roc_auc']:.4f} | "
+            f"SV={int(row['n_support_vectors']):4d} ({row['sv_ratio_pct']:4.1f}%) | "
+            f"{row['infer_us_per_url']:6.1f} us/URL"
+        )
+    print("- Khảo sát lưới Regularization (C, gamma) trên Full 81D (4:1):")
+    for _, r in artifacts.c_gamma_sweep_df.iterrows():
+        print(
+            f"    + gamma={str(r['gamma_param']):5s} | C={r['C']:5g} | "
+            f"TrF1={r['train_f1']:.4f} | ValF1={r['val_f1']:.4f} | "
+            f"Gap={r['overfit_gap_f1']:+.4f} | SV={int(r['n_support_vectors']):4d} ({r['sv_ratio_pct']:4.1f}%) | "
+            f"{r['infer_us_per_url']:6.1f} us/URL | {r['diagnosis_regime']}"
+        )
+    print("- Phân tích biên quyết định decision_function(X) (Validation 4:1):")
+    for _, r in artifacts.margin_summary_df.iterrows():
+        print(
+            f"    + {r['model_config']:32s} | μ_legit={r['legit_score_mean']:+.2f}, "
+            f"μ_phish={r['phish_score_mean']:+.2f} | Δμ={r['mean_margin_separation']:.2f} "
+            f"(d={r['cohen_d_separation']:.2f}) | Trong biên |f|<=1: {r['in_margin_all_pct']:.1f}%"
+        )
+    print("- Đã xuất bảng kết quả vào  : outputs/tables/classification_member3_svm_*")
+    print("- Đã xuất biểu đồ (300 dpi) : outputs/figures/fig_2_4_group3_svm_*")
+    print("===================================================================================\n")
+
+
+def _print_regression_bridge_summary(artifacts) -> None:
+    print("\n===== TÓM TẮT GIAI ĐOẠN 2.4(c) – HỒI QUY HÀM QUYẾT ĐỊNH SVM RBF (RIDGE vs. K-NN) =====")
+    print(
+        f"- Mô hình nguồn sinh y_score = decision_function(X): SVM RBF "
+        f"(C={artifacts.source_svm_c:g}, gamma={artifacts.source_svm_gamma}) | PCA ~1/3 chiều = {artifacts.k_one_third}D"
+    )
+    print(
+        f"- Siêu tham số tối ưu chọn từ khảo sát 4:1: "
+        f"Ridge(alpha={artifacts.best_ridge_alpha:g}) | K-NN(k={artifacts.best_knn_k}, weights='distance')"
+    )
+    print("- Kết quả định lượng đầy đủ (Train & Test) qua 3 tỷ lệ chia x 2 không gian:")
+    for _, r in artifacts.results_df.iterrows():
+        print(
+            f"    + [{r['split_name']}] [{r['feature_space']:15s} ({int(r['n_features']):2d}D)] "
+            f"{r['model']:32s} | TrRMSE={r['train_rmse']:.4f} TrR2={r['train_r2']:.4f} | "
+            f"TeMAE={r['test_mae']:.4f} TeRMSE={r['test_rmse']:.4f} TeR2={r['test_r2']:.4f} | "
+            f"Sign={r['sign_agreement_svm_pct']:5.2f}%"
+        )
+    print("- Đã xuất bảng tổng hợp vào : outputs/tables/regression_bridge_results.csv (+ summary/sweep/target_stats)")
+    print("- Đã xuất biểu đồ (300 dpi) : outputs/figures/fig_2_4c_*")
+    print("=======================================================================================\n")
+
+
 def main() -> None:
     args = parse_args()
     cfg = load_config(args.config)
@@ -258,9 +320,27 @@ def main() -> None:
             print("[INFO] Đang chạy Giai đoạn 2.4 (Nhóm 2 – Thành viên 2): Phân loại Logistic Regression...")
             logreg_artifacts = run_group2_logreg_stage(cfg, REPO_ROOT, save_outputs=True)
             _print_group2_logreg_summary(logreg_artifacts)
+        if args.group in ("all", "group3"):
+            print("[INFO] Đang chạy Giai đoạn 2.4 (Nhóm 3 – Thành viên 3): Phân loại SVM Kernel RBF & SVM Linear...")
+            svm_artifacts = run_group3_svm_stage(cfg, REPO_ROOT, save_outputs=True)
+            _print_group3_svm_summary(svm_artifacts)
+        if args.group in ("all", "summary"):
+            print("[INFO] Đang tổng hợp đối sánh 04 mô hình chủ lực (Nhóm 1, 2, 3)...")
+            summary_df = run_all_classifiers_summary_stage(REPO_ROOT, save_outputs=True)
+            print(
+                f"[INFO] Đã xuất bảng tổng hợp ({len(summary_df)} dòng): "
+                "outputs/tables/summary_all_classifiers.csv & .md"
+            )
+            print(
+                "[INFO] Đã xuất 02 biểu đồ tổng hợp (300 dpi): "
+                "outputs/figures/fig_2_4_summary_all_classifiers_f1_auc.png & "
+                "fig_2_4_summary_accuracy_latency_2tier.png\n"
+            )
 
-    if args.stage == "regress":
-        print(f"[INFO] Stage '{args.stage}' sẽ được triển khai ở các giai đoạn tiếp theo.")
+    if args.stage in ("all", "regress"):
+        print("[INFO] Đang chạy Giai đoạn 2.4(c) – Thành viên 3: Hồi quy trên hàm quyết định SVM RBF...")
+        reg_artifacts = run_regression_bridge_stage(cfg, REPO_ROOT, save_outputs=True)
+        _print_regression_bridge_summary(reg_artifacts)
 
 
 if __name__ == "__main__":

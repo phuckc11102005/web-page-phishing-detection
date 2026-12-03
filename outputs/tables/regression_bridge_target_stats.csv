@@ -1,0 +1,4 @@
+﻿split_name,n_train,n_test,n_support_vectors,source_svm_val_f1,source_svm_val_roc_auc,train_score_mean,train_score_std,test_score_mean,test_score_std,test_score_min,test_score_max
+split_4_1,9143,2286,1549,0.9632,0.9895,-0.1714,2.1815,-0.1565,2.1638,-5.4765,4.9643
+split_7_3,8000,3429,1410,0.962,0.9892,-0.1965,2.1883,-0.1814,2.1863,-5.5606,4.9062
+split_6_4,6857,4572,1288,0.9594,0.9891,-0.1836,2.1287,-0.1836,2.1317,-5.3824,4.9614
