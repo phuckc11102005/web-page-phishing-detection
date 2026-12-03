@@ -12,11 +12,16 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from src.config import load_config
-from src.classification.classifiers import run_group1_classification_stage
+from src.classification.classifiers import (
+    run_group1_classification_stage,
+    run_group2_logreg_stage,
+)
+from src.clustering.cluster_models import run_clustering_stage
 from src.data.preprocess import run_preprocessing_stage
 from src.features.dimensionality_reduction import run_dimred_stage
 
 STAGES = ("all", "preprocess", "dimred", "cluster", "classify", "regress")
+CLASSIFY_GROUPS = ("all", "group1", "group2")
 
 
 def parse_args() -> argparse.Namespace:
@@ -28,6 +33,12 @@ def parse_args() -> argparse.Namespace:
         choices=STAGES,
         default="all",
         help="Giai đoạn thực nghiệm cần chạy (tương ứng Mục 2.1 -> 2.4c).",
+    )
+    parser.add_argument(
+        "--group",
+        choices=CLASSIFY_GROUPS,
+        default="all",
+        help="Nhóm mô hình phân loại cần chạy khi --stage classify/all (group1, group2 hoặc all).",
     )
     parser.add_argument(
         "--config",
@@ -112,6 +123,45 @@ def _print_dimred_summary(artifacts) -> None:
     print("=============================================================================\n")
 
 
+def _print_clustering_summary(artifacts) -> None:
+    print("\n=========== TÓM TẮT GIAI ĐOẠN 2.3 – PHÂN CỤM KHÔNG GIÁM SÁT (K-MEANS & DBSCAN) ===========")
+    print(
+        f"- Mẫu đầu vào (không nhãn `status`, không `url`): {artifacts.n_samples:,} trang web | "
+        f"Gốc={artifacts.n_features_scaled}D | PCA={artifacts.pca_90_dim}D (90%), "
+        f"{artifacts.pca_one_third_dim}D (1/3), {artifacts.pca_compact_dim}D (gọn)"
+    )
+    print("- So sánh định lượng tổng hợp (Gốc chuẩn hóa vs. PCA):")
+    for _, row in artifacts.comparison_df.iterrows():
+        sil_txt = f"{row['silhouette']:.4f}" if row["silhouette"] == row["silhouette"] else "  N/A "
+        dbi_txt = f"{row['davies_bouldin']:.4f}" if row["davies_bouldin"] == row["davies_bouldin"] else "  N/A "
+        print(
+            f"    + {row['algorithm']:46s} | C={int(row['n_clusters']):2d} "
+            f"Noise={int(row['n_noise']):4d} ({row['noise_pct']:5.2f}%) | "
+            f"Sil={sil_txt} DBI={dbi_txt} | ARI={row['ari']:.4f} NMI={row['nmi']:.4f} "
+            f"Hom={row['homogeneity']:.4f} Purity={row['purity']:.4f}"
+        )
+
+    noise_mask = artifacts.dbscan_pca_labels == -1
+    n_noise = int(noise_mask.sum())
+    noise_phish_pct = float(artifacts.y_true.values[noise_mask].mean() * 100.0) if n_noise > 0 else 0.0
+    print(
+        f"- Phân tích cụm nhiễu DBSCAN (cluster == -1, PCA {artifacts.pca_compact_dim}D, "
+        f"eps={artifacts.dbscan_selected_eps}, ms={artifacts.dbscan_selected_min_samples}): "
+        f"{n_noise:,} URL ({n_noise / artifacts.n_samples * 100:.2f}%), "
+        f"trong đó {noise_phish_pct:.2f}% là PHISHING."
+    )
+    print("- Top 5 đặc trưng dị biệt nhất của URL ngoại lai (Noise − Cụm lõi):")
+    for _, row in artifacts.dbscan_noise_profile_df.head(5).iterrows():
+        print(
+            f"    + {row['feature']:24s} [{row['group']:8s}]: "
+            f"Δz={row['z_shift_noise_minus_core']:+.2f}σ "
+            f"(Mean: Noise={row['noise_raw_mean']:.2f} vs. Core={row['core_raw_mean']:.2f})"
+        )
+    print("- Đã xuất bảng định lượng vào : outputs/tables/table_2_3_*")
+    print("- Đã xuất biểu đồ (300 dpi)   : outputs/figures/fig_2_3_*")
+    print("==========================================================================================\n")
+
+
 def _print_group1_classify_summary(artifacts) -> None:
     print("\n========= TÓM TẮT GIAI ĐOẠN 2.4 – PHÂN LOẠI NHÓM 1 (GNB & DECISION TREE) =========")
     print(f"- GaussianNB var_smoothing tối ưu (4:1): {artifacts.best_var_smoothing:.0e}")
@@ -129,6 +179,42 @@ def _print_group1_classify_summary(artifacts) -> None:
         print(f"    + {row['feature']:25s} [{row['group']:8s}]: {row['importance_pct']:.2f}%")
     print("- Đã xuất bảng kết quả vào  : outputs/tables/table_2_4_group1_*")
     print("- Đã xuất biểu đồ (300 dpi) : outputs/figures/fig_2_4_group1_*")
+    print("==================================================================================\n")
+
+
+def _print_group2_logreg_summary(artifacts) -> None:
+    print("\n========= TÓM TẮT GIAI ĐOẠN 2.4 – PHÂN LOẠI NHÓM 2 (LOGISTIC REGRESSION) =========")
+    print(
+        f"- Hệ số hiệu chỉnh tối ưu (4:1 Full 81D): "
+        f"L2 C={artifacts.best_c_l2:g} | L1 C={artifacts.best_c_l1:g} | "
+        f"L1 Compact Sparse C={artifacts.compact_c_l1:g}"
+    )
+    df_4_1 = artifacts.all_scenarios_df[artifacts.all_scenarios_df["split_name"] == "split_4_1"]
+    print("- Kết quả trên kịch bản chuẩn 4:1 (80% - 20%):")
+    for _, row in df_4_1.iterrows():
+        print(
+            f"    + [{row['feature_space']:18s}] {row['model']:37s} | "
+            f"TrF1={row['train_f1']:.4f} | ValF1={row['val_f1']:.4f} | "
+            f"Gap={row['overfit_gap_f1']:+.4f} | AUC={row['val_roc_auc']:.4f} | "
+            f"FPR={row['val_fpr']:.3f} | Sp={row['sparsity_pct']:4.1f}% | "
+            f"{row['infer_us_per_url']:.2f} us/URL"
+        )
+    print("- Top 5 trọng số dương nhất (đẩy mạnh Phishing) & Top 5 âm nhất (Legitimate):")
+    top_pos = artifacts.coefficients_df.sort_values("coef_l2", ascending=False).head(5)
+    top_neg = artifacts.coefficients_df.sort_values("coef_l2", ascending=True).head(5)
+    for _, r in top_pos.iterrows():
+        print(f"    + (+) {r['feature']:25s} [{r['group']:8s}]: w={r['coef_l2']:+.4f} (OR={r['odds_ratio_l2']:.2f})")
+    for _, r in top_neg.iterrows():
+        print(f"    + (-) {r['feature']:25s} [{r['group']:8s}]: w={r['coef_l2']:+.4f} (OR={r['odds_ratio_l2']:.2f})")
+    print("- Hồ sơ phân tích lỗi (Full 81D – L2 Tuned – 4:1):")
+    for _, r in artifacts.error_profile_df.iterrows():
+        print(
+            f"    + {r['outcome']:25s}: n={int(r['count']):4d} ({r['pct_of_val']:5.2f}%) | "
+            f"Mean P(phish)={r['mean_prob_phish']:.3f} | PageRank={r['mean_page_rank']:.2f} | "
+            f"GIndex={r['mean_google_index']:.2f}"
+        )
+    print("- Đã xuất bảng kết quả vào  : outputs/tables/classification_member2_logreg_*")
+    print("- Đã xuất biểu đồ (300 dpi) : outputs/figures/fig_2_4_group2_logreg_*")
     print("==================================================================================\n")
 
 
@@ -158,12 +244,22 @@ def main() -> None:
         dim_artifacts = run_dimred_stage(cfg, REPO_ROOT, save_outputs=True)
         _print_dimred_summary(dim_artifacts)
 
-    if args.stage in ("all", "classify"):
-        print("[INFO] Đang chạy Giai đoạn 2.4 (Nhóm 1): Phân loại GaussianNB & Decision Tree...")
-        cls_artifacts = run_group1_classification_stage(cfg, REPO_ROOT, save_outputs=True)
-        _print_group1_classify_summary(cls_artifacts)
+    if args.stage in ("all", "cluster"):
+        print("[INFO] Đang chạy Giai đoạn 2.3: Phân cụm không giám sát (K-Means & DBSCAN)...")
+        cluster_artifacts = run_clustering_stage(cfg, REPO_ROOT, save_outputs=True)
+        _print_clustering_summary(cluster_artifacts)
 
-    if args.stage in ("cluster", "regress"):
+    if args.stage in ("all", "classify"):
+        if args.group in ("all", "group1"):
+            print("[INFO] Đang chạy Giai đoạn 2.4 (Nhóm 1): Phân loại GaussianNB & Decision Tree...")
+            cls_artifacts = run_group1_classification_stage(cfg, REPO_ROOT, save_outputs=True)
+            _print_group1_classify_summary(cls_artifacts)
+        if args.group in ("all", "group2"):
+            print("[INFO] Đang chạy Giai đoạn 2.4 (Nhóm 2 – Thành viên 2): Phân loại Logistic Regression...")
+            logreg_artifacts = run_group2_logreg_stage(cfg, REPO_ROOT, save_outputs=True)
+            _print_group2_logreg_summary(logreg_artifacts)
+
+    if args.stage == "regress":
         print(f"[INFO] Stage '{args.stage}' sẽ được triển khai ở các giai đoạn tiếp theo.")
 
 

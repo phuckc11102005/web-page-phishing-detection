@@ -1,0 +1,19 @@
+﻿model,feature_space,cluster_id,cluster_label,n_samples,pct_of_total,n_legitimate,legitimate_pct,n_phishing,phishing_pct,dominant_class,cluster_purity_pct
+K-Means (k=2),Full Scaled (81D),0,Cụm 0,10031,87.77,5693,56.75,4338,43.25,legitimate,56.75
+K-Means (k=2),Full Scaled (81D),1,Cụm 1,1398,12.23,22,1.57,1376,98.43,phishing,98.43
+K-Means (k=3),Full Scaled (81D),0,Cụm 0,5992,52.43,4619,77.09,1373,22.91,legitimate,77.09
+K-Means (k=3),Full Scaled (81D),1,Cụm 1,4407,38.56,1085,24.62,3322,75.38,phishing,75.38
+K-Means (k=3),Full Scaled (81D),2,Cụm 2,1030,9.01,11,1.07,1019,98.93,phishing,98.93
+K-Means (k=3),PCA 6D,0,Cụm 0,5845,51.14,4555,77.93,1290,22.07,legitimate,77.93
+K-Means (k=3),PCA 6D,1,Cụm 1,4494,39.32,1149,25.57,3345,74.43,phishing,74.43
+K-Means (k=3),PCA 6D,2,Cụm 2,1090,9.54,11,1.01,1079,98.99,phishing,98.99
+K-Means (k=5),PCA 6D,0,Cụm 0,5032,44.03,4272,84.9,760,15.1,legitimate,84.9
+K-Means (k=5),PCA 6D,1,Cụm 1,3101,27.13,388,12.51,2713,87.49,phishing,87.49
+K-Means (k=5),PCA 6D,2,Cụm 2,2240,19.6,1043,46.56,1197,53.44,phishing,53.44
+K-Means (k=5),PCA 6D,3,Cụm 3,956,8.36,12,1.26,944,98.74,phishing,98.74
+K-Means (k=5),PCA 6D,4,Cụm 4,100,0.87,0,0.0,100,100.0,phishing,100.0
+"DBSCAN (eps=2.0, ms=20)",PCA 6D,0,Cụm 0,10266,89.82,5673,55.26,4593,44.74,legitimate,55.26
+"DBSCAN (eps=2.0, ms=20)",PCA 6D,1,Cụm 1,301,2.63,0,0.0,301,100.0,phishing,100.0
+"DBSCAN (eps=2.0, ms=20)",PCA 6D,2,Cụm 2,28,0.24,0,0.0,28,100.0,phishing,100.0
+"DBSCAN (eps=2.0, ms=20)",PCA 6D,3,Cụm 3,27,0.24,0,0.0,27,100.0,phishing,100.0
+"DBSCAN (eps=2.0, ms=20)",PCA 6D,-1,Noise / Ngoại lai (-1),807,7.06,42,5.2,765,94.8,phishing,94.8

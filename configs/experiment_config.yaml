@@ -34,9 +34,13 @@ clustering:
     - "kmeans"
     - "dbscan"
   k_candidates: [2, 3, 4, 5, 6]
+  kmeans_selected_k: 3
+  pca_n_components: 6
   dbscan:
-    eps: 2.5
-    min_samples: 10
+    eps: 2.0
+    min_samples: 20
+    eps_candidates: [1.2, 1.5, 1.8, 2.0, 2.5]
+    kdist_neighbors: [10, 15, 20]
 
 splits:
   # Bắt buộc 03 tỷ lệ train:validation theo đề cương (Mục 2.4a)
