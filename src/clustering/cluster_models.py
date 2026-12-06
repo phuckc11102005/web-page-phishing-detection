@@ -1,15 +1,3 @@
-"""Module phân cụm không giám sát (Mục 2.3): K-Means và DBSCAN (phát hiện URL ngoại lai).
-
-Quy chuẩn cốt lõi:
-- Loại bỏ hoàn toàn cột nhãn đầu ra `status` và cột định danh `url` trước khi chuẩn hóa,
-  giảm chiều PCA và chạy phân cụm (100% không giám sát).
-- So sánh phân cụm trên không gian gốc đã chuẩn hóa (StandardScaler) với các không gian
-  giảm chiều PCA tái sử dụng từ `src/features/dimensionality_reduction.py`.
-- Nhãn thực tế `status` chỉ được dùng SAU khi phân cụm xong để đánh giá đối chiếu
-  (ARI, NMI, Homogeneity, Completeness, V-Measure, Purity), phân tích phân bố lớp trong
-  từng cụm và trực quan hóa đồng thời màu sắc (cụm) + hình dạng điểm (nhãn thật).
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -36,7 +24,6 @@ from src.features.dimensionality_reduction import (
 
 @dataclass
 class UnsupervisedSpaces:
-    """Các không gian đặc trưng không nhãn phục vụ so sánh phân cụm (Mục 2.3)."""
 
     X_raw: pd.DataFrame
     X_scaled: pd.DataFrame
@@ -54,7 +41,6 @@ class UnsupervisedSpaces:
 
 @dataclass
 class ClusteringArtifacts:
-    """Tổng hợp toàn bộ kết quả thực nghiệm Mục 2.3 (K-Means & DBSCAN)."""
 
     n_samples: int
     n_features_scaled: int
@@ -92,7 +78,6 @@ def build_clustering_model(
     random_seed: int = 42,
     **kwargs: Any,
 ) -> KMeans | DBSCAN:
-    """Khởi tạo thuật toán phân cụm sau khi đã loại bỏ nhãn đầu ra `status`."""
     method_key = method.lower()
     if method_key == "kmeans":
         n_init = kwargs.pop("n_init", 10)
@@ -108,13 +93,11 @@ def build_clustering_model(
 
 
 def _canonicalize_cluster_labels(labels: np.ndarray) -> np.ndarray:
-    """Sắp xếp lại chỉ số cụm (trừ nhiễu -1) theo kích thước giảm dần (hoàn toàn không dùng nhãn thật)."""
     arr = np.asarray(labels, dtype=int)
     core_ids = [int(c) for c in np.unique(arr) if c != -1]
     if not core_ids:
         return arr.copy()
 
-    # Sắp xếp giảm dần theo số lượng mẫu (tie-break theo chỉ số cũ)
     counts = {c: int((arr == c).sum()) for c in core_ids}
     ordered = sorted(core_ids, key=lambda c: (-counts[c], c))
     mapping = {old_id: new_id for new_id, old_id in enumerate(ordered)}
@@ -129,10 +112,6 @@ def prepare_unsupervised_spaces(
     X: pd.DataFrame,
     cfg: dict[str, Any],
 ) -> UnsupervisedSpaces:
-    """Chuẩn hóa dữ liệu không nhãn và tạo các không gian giảm chiều PCA phục vụ phân cụm.
-
-    Tuyệt đối không nhận hay sử dụng cột nhãn `status` hay cột định danh `url`.
-    """
     id_col = cfg["dataset"]["id_column"]
     target_col = cfg["dataset"]["target_column"]
     for forbidden in (id_col, target_col):
@@ -156,7 +135,6 @@ def prepare_unsupervised_spaces(
     X_scaled_arr = scaler.fit_transform(X.values)
     X_scaled = pd.DataFrame(X_scaled_arr, columns=X.columns, index=X.index)
 
-    # PCA không giám sát trên không gian đã chuẩn hóa
     pca_compact = build_reducer("pca", n_components=pca_compact_dim, random_seed=random_seed)
     Z_compact_arr = pca_compact.fit_transform(X_scaled_arr)
     Z_pca_compact = pd.DataFrame(
@@ -201,7 +179,6 @@ def compute_k_distance_curves(
     Z: np.ndarray,
     k_values: list[int],
 ) -> dict[int, np.ndarray]:
-    """Tính đường cong khoảng cách láng giềng thứ k (k-distance) tăng dần để chọn `eps` cho DBSCAN."""
     max_k = max(k_values)
     nn = NearestNeighbors(n_neighbors=max_k, metric="euclidean")
     nn.fit(Z)
@@ -220,7 +197,6 @@ def run_kmeans_sweep(
     selected_k: int = 3,
     random_seed: int = 42,
 ) -> tuple[pd.DataFrame, dict[tuple[str, int], np.ndarray]]:
-    """Khảo sát K-Means theo `k` trên không gian gốc đã chuẩn hóa và các không gian PCA."""
     y_arr = y_true.values
     space_map: list[tuple[str, str, np.ndarray]] = [
         ("Full_Scaled", f"Gốc đã chuẩn hóa ({spaces.X_scaled.shape[1]}D)", spaces.X_scaled.values),
@@ -307,7 +283,6 @@ def run_dbscan_sweep(
     selected_eps: float = 2.0,
     selected_min_samples: int = 20,
 ) -> tuple[pd.DataFrame, np.ndarray, np.ndarray]:
-    """Khảo sát DBSCAN trên không gian PCA gọn và đối chứng với không gian gốc 81D (lời nguyền số chiều)."""
     y_arr = y_true.values
     Z_pca = spaces.Z_pca_compact.values
     Z_full = spaces.X_scaled.values
@@ -315,16 +290,13 @@ def run_dbscan_sweep(
     full_label = f"Gốc đã chuẩn hóa ({spaces.X_scaled.shape[1]}D)"
 
     configs: list[tuple[str, str, np.ndarray, float, int, str]] = []
-    # Khảo sát các giá trị eps trên PCA với min_samples đã chọn
     for eps in sorted(set(float(e) for e in eps_candidates) | {float(selected_eps)}):
         note = "Cấu hình tối ưu chọn theo khuỷu tay k-distance" if abs(eps - selected_eps) < 1e-9 else "Khảo sát độ nhạy eps trên PCA"
         configs.append(("PCA_Compact", pca_label, Z_pca, eps, selected_min_samples, note))
 
-    # Thêm đối chứng min_samples=15 và cấu hình tham chiếu min_samples=10 trên PCA
     configs.append(("PCA_Compact", pca_label, Z_pca, selected_eps, 15, "Đối chứng min_samples=15 trên PCA"))
     configs.append(("PCA_Compact", pca_label, Z_pca, 2.5, 10, "Đối chứng tham số khởi đầu (eps=2.5, ms=10) trên PCA"))
 
-    # Đối chứng trực tiếp trên không gian gốc 81D để minh chứng lời nguyền số chiều
     configs.append(("Full_Scaled", full_label, Z_full, 2.5, 10, "Đối chứng trên 81D (lời nguyền số chiều: đa số thành nhiễu)"))
     configs.append(("Full_Scaled", full_label, Z_full, 7.0, selected_min_samples, "Đối chứng trên 81D sau nới eps theo k-distance 81D"))
 
@@ -385,7 +357,6 @@ def compute_cluster_label_distribution(
     model_name: str,
     feature_space: str,
 ) -> pd.DataFrame:
-    """Lập bảng phân bố tỷ lệ `legitimate` vs. `phishing` trong từng cụm (bao gồm cụm nhiễu -1)."""
     labels = np.asarray(cluster_labels, dtype=int)
     y_arr = y_true.values
     n_total = len(labels)
@@ -431,7 +402,6 @@ def analyze_dbscan_noise(
     top_n_features: int = 15,
     top_n_urls: int = 10,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Phân tích đặc trưng và trích xuất ví dụ các URL ngoại lai/nhiễu (cluster == -1) của DBSCAN."""
     noise_mask = np.asarray(dbscan_labels) == -1
     core_mask = ~noise_mask
 
@@ -462,7 +432,6 @@ def analyze_dbscan_noise(
         .reset_index(drop=True)
     )
 
-    # Trích xuất Top URL ngoại lai tiêu biểu (xa tâm phân bố PCA nhất)
     sample_rows: list[dict[str, Any]] = []
     if noise_mask.any():
         pca_norm = np.linalg.norm(Z_pca_compact.values, axis=1)
@@ -494,7 +463,6 @@ def build_comparison_table(
     selected_eps: float,
     selected_min_samples: int,
 ) -> pd.DataFrame:
-    """Tạo bảng đối chiếu tổng hợp giữa các cấu hình K-Means và DBSCAN trên không gian gốc vs. PCA."""
     rows: list[dict[str, Any]] = []
 
     km_selections = [
@@ -565,7 +533,6 @@ def build_comparison_table(
 
 
 def _df_to_markdown(df: pd.DataFrame) -> str:
-    """Chuyển DataFrame sang bảng Markdown sạch mà không phụ thuộc gói `tabulate`."""
     headers = [str(col) for col in df.columns]
     lines = [
         "| " + " | ".join(headers) + " |",
@@ -581,7 +548,6 @@ def export_clustering_tables(
     artifacts: ClusteringArtifacts,
     tables_dir: Path,
 ) -> list[Path]:
-    """Xuất toàn bộ bảng định lượng Mục 2.3 ra CSV và Markdown vào `outputs/tables/`."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
 
@@ -637,7 +603,6 @@ def run_clustering_stage(
     repo_root: Path,
     save_outputs: bool = True,
 ) -> ClusteringArtifacts:
-    """Chạy trọn vẹn Giai đoạn 2.3 (Phân cụm không giám sát: K-Means & DBSCAN)."""
     from src.visualization.plots import (
         plot_cluster_composition_and_noise,
         plot_clustering_2d_color_shape,
@@ -656,11 +621,9 @@ def run_clustering_stage(
     eps_candidates = [float(e) for e in dbscan_cfg.get("eps_candidates", [1.2, 1.5, 1.8, 2.0, 2.5])]
     kdist_neighbors = [int(m) for m in dbscan_cfg.get("kdist_neighbors", [10, 15, 20])]
 
-    # 1. Tái sử dụng tiền xử lý từ Mục 2.1; tách sạch X không chứa `url` và `status`
     prep = prepare_preprocessed_data(cfg, repo_root)
     spaces = prepare_unsupervised_spaces(prep.X, cfg)
 
-    # 2. Khảo sát K-Means theo k in [2..6] trên không gian gốc vs. PCA
     kmeans_sweep_df, km_labels_map = run_kmeans_sweep(
         spaces=spaces,
         y_true=prep.y,
@@ -673,7 +636,6 @@ def run_clustering_stage(
     kmeans_pca_k2_labels = km_labels_map[("PCA_Compact", 2)]
     kmeans_pca_k5_labels = km_labels_map.get(("PCA_Compact", 5), kmeans_pca_labels)
 
-    # 3. Tính đường cong k-distance (PCA gọn & gốc 81D) và khảo sát DBSCAN
     kdist_pca_curves = compute_k_distance_curves(spaces.Z_pca_compact.values, kdist_neighbors)
     kdist_full_curves = compute_k_distance_curves(
         spaces.X_scaled.values,
@@ -687,7 +649,6 @@ def run_clustering_stage(
         selected_min_samples=selected_min_samples,
     )
 
-    # 4. Bảng so sánh tổng hợp & bảng phân bố tỷ lệ legitimate vs. phishing trong từng cụm
     comparison_df = build_comparison_table(
         kmeans_sweep_df=kmeans_sweep_df,
         dbscan_sweep_df=dbscan_sweep_df,
@@ -730,7 +691,6 @@ def run_clustering_stage(
     ]
     cluster_distribution_df = pd.concat(dist_frames, ignore_index=True)
 
-    # 5. Phân tích sâu nhóm điểm nhiễu/ngoại lai DBSCAN (cluster == -1)
     dbscan_noise_profile_df, dbscan_noise_samples_df = analyze_dbscan_noise(
         X_raw=spaces.X_raw,
         X_scaled=spaces.X_scaled,
@@ -742,8 +702,6 @@ def run_clustering_stage(
         top_n_urls=10,
     )
 
-    # 6. Tạo tọa độ trực quan hóa 2D (PCA 2D & t-SNE 2D trên tập con phân tầng split_4_1 val = 2.286 mẫu)
-    # Giúp hình phân tán 2D rõ nét, không bị chồng lấp điểm quá dày nhưng vẫn giữ nguyên tỷ lệ lớp & cụm
     primary_split = prep.splits["split_4_1"] if "split_4_1" in prep.splits else next(iter(prep.splits.values()))
     vis_indices = primary_split.X_val_raw.index.to_numpy()
 

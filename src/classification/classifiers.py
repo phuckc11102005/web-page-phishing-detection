@@ -1,18 +1,3 @@
-"""Module phân loại có giám sát (Mục 2.4a, 2.4b) – Phương án 3: 04 mô hình phủ đủ 3 nhóm.
-
-Hiện triển khai hoàn chỉnh cả 03 nhóm:
-- Nhóm 1 (Thành viên 1):
-  + Gaussian Naïve Bayes (Mô hình Sinh - Generative, tinh chỉnh `var_smoothing`)
-  + Decision Tree (Phi tuyến, chẩn đoán Overfitting & cắt tỉa `max_depth`, `min_samples_leaf`, `ccp_alpha`)
-- Nhóm 2 (Thành viên 2):
-  + Logistic Regression (Mô hình Phân biệt Tuyến tính, hiệu chỉnh `L2`/`L1` theo `C`,
-    độ thưa đặc trưng, phân tích trọng số w_j, độ nhạy `length_url` và phân tích lỗi FP/FN)
-- Nhóm 3 (Thành viên 3):
-  + Support Vector Machine – SVM Kernel RBF (Phân biệt Phi tuyến lề cực đại) đối chứng SVM Linear,
-    khảo sát lưới Regularization (C, gamma) chẩn đoán Underfit/Optimal/Overfit, phân tích biên
-    quyết định `decision_function(X)`, số Support Vectors và đánh đổi độ chính xác – tốc độ suy luận.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -47,7 +32,6 @@ from src.features.dimensionality_reduction import compute_one_third_dim, fit_tra
 
 @dataclass
 class ModelEvalResult:
-    """Kết quả đánh giá đầy đủ (Train & Validation + độ trễ) của một mô hình phân loại."""
 
     model_name: str
     split_name: str
@@ -62,7 +46,6 @@ class ModelEvalResult:
 
 @dataclass
 class Group1ClassificationArtifacts:
-    """Tổng hợp toàn bộ kết quả thực nghiệm Phân loại Nhóm 1 (Mục 2.4a, 2.4b)."""
 
     all_scenarios_df: pd.DataFrame
     dt_depth_sweep_df: pd.DataFrame
@@ -76,11 +59,6 @@ class Group1ClassificationArtifacts:
 
 
 def get_classifier_catalog(random_seed: int = 42) -> dict[str, object]:
-    """Danh mục 04 mô hình phân loại chủ lực đã chốt theo Phương án 3:
-    - Nhóm 1: Gaussian Naïve Bayes (Sinh - Generative), Decision Tree (Phi tuyến, dễ giải thích & cắt tỉa)
-    - Nhóm 2: Logistic Regression (Phân biệt Tuyến tính, hiệu chỉnh L2/L1, tốc độ cao cho trình duyệt)
-    - Nhóm 3: SVM Kernel RBF (Phân biệt Phi tuyến lề cực đại, độ chính xác cao cho tường lửa)
-    """
     return {
         "gaussian_nb": GaussianNB(var_smoothing=1e-8),
         "decision_tree": DecisionTreeClassifier(
@@ -95,7 +73,6 @@ def get_classifier_catalog(random_seed: int = 42) -> dict[str, object]:
 
 
 def _get_positive_scores(model: Any, X: np.ndarray) -> np.ndarray:
-    """Lấy điểm xác suất/margin cho lớp dương (phishing=1) để tính ROC-AUC."""
     if hasattr(model, "predict_proba"):
         return model.predict_proba(X)[:, 1]
     if hasattr(model, "decision_function"):
@@ -113,7 +90,6 @@ def evaluate_binary_classifier(
     split_name: str,
     feature_space: str,
 ) -> ModelEvalResult:
-    """Huấn luyện và đánh giá mô hình trên cả tập Train và Validation kèm độ trễ suy luận."""
     t0_fit = time.perf_counter()
     model.fit(X_train, y_train)
     fit_time_ms = (time.perf_counter() - t0_fit) * 1000.0
@@ -182,7 +158,6 @@ def run_gnb_smoothing_sweep(
     split: DatasetSplit,
     smoothing_grid: list[float] | None = None,
 ) -> tuple[pd.DataFrame, float]:
-    """Khảo sát siêu tham số `var_smoothing` cho GaussianNB trên tập chuẩn hóa."""
     grid = smoothing_grid or [1e-11, 1e-9, 1e-7, 1e-5, 1e-3, 1e-2, 5e-2, 1e-1, 3e-1, 1.0]
     X_tr = split.X_train_scaled.values
     y_tr = split.y_train.values
@@ -214,13 +189,11 @@ def run_dt_overfitting_and_pruning_study(
     split: DatasetSplit,
     random_seed: int = 42,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Khảo sát hiện tượng Overfitting theo `max_depth` và đối chứng các mức cắt tỉa (Pruning)."""
     X_tr = split.X_train_scaled.values
     y_tr = split.y_train.values
     X_va = split.X_val_scaled.values
     y_va = split.y_val.values
 
-    # 1. Quét theo max_depth (không giới hạn lá & ccp_alpha=0) để vẽ đường cong Train vs. Val
     depth_candidates: list[int | None] = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, None]
     depth_rows: list[dict[str, Any]] = []
     for d in depth_candidates:
@@ -238,7 +211,6 @@ def run_dt_overfitting_and_pruning_study(
         depth_rows.append({"max_depth_setting": label, **res.metrics_row})
     depth_df = pd.DataFrame(depth_rows)
 
-    # 2. So sánh các cấu hình cắt tỉa (Regularization) cụ thể
     pruning_configs = [
         ("Unpruned (Overfit)", {"max_depth": None, "min_samples_leaf": 1, "ccp_alpha": 0.0}),
         ("Pre-pruned (max_depth=10)", {"max_depth": 10, "min_samples_leaf": 1, "ccp_alpha": 0.0}),
@@ -276,7 +248,6 @@ def _build_feature_spaces_for_split(
     variance_threshold: float,
     random_seed: int,
 ) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-    """Tạo 04 không gian đặc trưng chuẩn không rò rỉ dữ liệu cho một phép chia."""
     url_cols = get_active_feature_groups(split.feature_names)["URL"]
     pca_90 = fit_transform_split(split, "pca", n_components=variance_threshold, random_seed=random_seed)
     k_1_3 = compute_one_third_dim(len(split.feature_names))
@@ -295,7 +266,6 @@ def extract_dt_interpretability(
     split: DatasetSplit,
     random_seed: int = 42,
 ) -> tuple[pd.DataFrame, str]:
-    """Rút trích bảng Feature Importance (Gini) và luật cây quyết định ngắn gọn dễ diễn giải."""
     importances = dt_pruned.feature_importances_
     fi_df = pd.DataFrame(
         {
@@ -308,7 +278,6 @@ def extract_dt_interpretability(
     fi_df["gini_importance"] = fi_df["gini_importance"].round(5)
     fi_df["importance_pct"] = (fi_df["gini_importance"] * 100.0).round(2)
 
-    # Huấn luyện cây nông (max_depth=3) trên dữ liệu gốc (chưa scale) để xuất luật dễ đọc cho con người
     shallow_tree = DecisionTreeClassifier(max_depth=3, min_samples_leaf=30, random_state=random_seed)
     shallow_tree.fit(split.X_train_raw.values, split.y_train.values)
     rules_text = export_text(
@@ -336,7 +305,6 @@ def export_group1_tables(
     artifacts: Group1ClassificationArtifacts,
     tables_dir: Path,
 ) -> list[Path]:
-    """Xuất toàn bộ bảng kết quả Phân loại Nhóm 1 ra CSV và Markdown vào `outputs/tables/`."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
 
@@ -356,7 +324,6 @@ def export_group1_tables(
     rules_path.write_text(artifacts.decision_rules_text, encoding="utf-8")
     saved.append(rules_path)
 
-    # Bản tóm tắt Markdown gọn đẹp cho Báo cáo Chương 4.3
     split_4_1_df = artifacts.all_scenarios_df[artifacts.all_scenarios_df["split_name"] == "split_4_1"][
         [
             "feature_space",
@@ -412,7 +379,6 @@ def run_group1_classification_stage(
     repo_root: Path,
     save_outputs: bool = True,
 ) -> Group1ClassificationArtifacts:
-    """Chạy trọn vẹn thực nghiệm Phân loại Nhóm 1 (Mục 2.4a, 2.4b) trên 3 tỷ lệ chia & 4 không gian đặc trưng."""
     from src.visualization.plots import (
         plot_group1_confusion_matrices,
         plot_group1_feature_importance,
@@ -426,11 +392,9 @@ def run_group1_classification_stage(
     prep = prepare_preprocessed_data(cfg, repo_root)
     primary_split = prep.splits["split_4_1"]
 
-    # 1. Khảo sát Regularization trên kịch bản chuẩn 4:1
     gnb_sweep_df, best_vs = run_gnb_smoothing_sweep(primary_split)
     dt_depth_df, dt_pruning_df = run_dt_overfitting_and_pruning_study(primary_split, random_seed=random_seed)
 
-    # 2. Chạy đầy đủ 3 tỷ lệ chia (4:1, 7:3, 6:4) x 4 không gian đặc trưng x 4 cấu hình Nhóm 1
     all_rows: list[dict[str, Any]] = []
     primary_evals: dict[str, ModelEvalResult] = {}
 
@@ -475,7 +439,6 @@ def run_group1_classification_stage(
 
     all_scenarios_df = pd.DataFrame(all_rows)
 
-    # 3. Feature Importance & Luật cây quyết định ngắn gọn
     dt_pruned_model = primary_evals["DecisionTree (Pruned)"].fitted_model
     fi_df, rules_text = extract_dt_interpretability(dt_pruned_model, primary_split, random_seed=random_seed)
 
@@ -543,10 +506,6 @@ def run_group1_classification_stage(
     return artifacts
 
 
-# ---------------------------------------------------------------------------
-# Phân loại Nhóm 2 (Thành viên 2): Logistic Regression (Tuyến tính phân biệt)
-# ---------------------------------------------------------------------------
-
 LENGTH_URL_BINS: tuple[tuple[str, float, float], ...] = (
     ("<=35", -np.inf, 35.0),
     ("36-50", 35.0, 50.0),
@@ -558,7 +517,6 @@ LENGTH_URL_BINS: tuple[tuple[str, float, float], ...] = (
 
 @dataclass
 class Group2LogRegArtifacts:
-    """Tổng hợp toàn bộ kết quả thực nghiệm Phân loại Nhóm 2 – Logistic Regression (Mục 2.4a, 2.4b)."""
 
     all_scenarios_df: pd.DataFrame
     reg_sweep_df: pd.DataFrame
@@ -579,7 +537,6 @@ def build_logistic_regression(
     random_seed: int = 42,
     max_iter: int = 2000,
 ) -> LogisticRegression:
-    """Khởi tạo Logistic Regression với solver tối ưu cho từng chuẩn phạt L2 (`lbfgs`) và L1 (`liblinear`)."""
     pen = penalty.lower()
     if pen == "l2":
         return LogisticRegression(
@@ -612,7 +569,6 @@ def _fit_eval_logreg(
     feature_space: str,
     random_seed: int = 42,
 ) -> ModelEvalResult:
-    """Huấn luyện và đánh giá Logistic Regression (ẩn cảnh báo vô hại `iprint` của SciPy/sklearn 1.5)."""
     estimator = build_logistic_regression(penalty=penalty, C=C, random_seed=random_seed)
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=OptimizeWarning)
@@ -646,7 +602,6 @@ def run_logreg_regularization_sweep(
     c_grid: list[float] | None = None,
     random_seed: int = 42,
 ) -> tuple[pd.DataFrame, float, float]:
-    """Khảo sát cả `L2` và `L1` penalty qua dải hệ số `C` để chẩn đoán Overfitting & Sparsity."""
     grid = c_grid or [0.001, 0.01, 0.1, 1.0, 10.0, 100.0]
     X_tr = split.X_train_scaled.values
     y_tr = split.y_train.values
@@ -683,7 +638,6 @@ def analyze_logreg_length_sensitivity(
     eval_full: ModelEvalResult,
     eval_url_only: ModelEvalResult,
 ) -> pd.DataFrame:
-    """Đánh giá độ ổn định của Logistic Regression theo từng khoảng độ dài URL (`length_url`)."""
     lengths = split.X_val_raw["length_url"].values
     y_val = split.y_val.values
 
@@ -731,7 +685,6 @@ def extract_logreg_coefficients(
     model_l1_compact: LogisticRegression,
     feature_names: list[str],
 ) -> pd.DataFrame:
-    """Trích xuất bảng hệ số trọng số w_j của L2 & L1 trên thang chuẩn hóa (giải thích tính minh bạch)."""
     w_l2 = model_l2.coef_.ravel()
     w_l1 = model_l1_tuned.coef_.ravel()
     w_l1_c = model_l1_compact.coef_.ravel()
@@ -757,7 +710,6 @@ def analyze_logreg_errors(
     eval_result: ModelEvalResult,
     top_n_each: int = 8,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Phân tích hồ sơ lỗi False Positive (chặn nhầm web sạch) và False Negative (bỏ lọt phishing)."""
     y_true = split.y_val.values
     y_pred = eval_result.y_val_pred
     y_prob = eval_result.y_val_score
@@ -800,7 +752,6 @@ def analyze_logreg_errors(
         return ", ".join(top_items)
 
     case_rows: list[dict[str, Any]] = []
-    # Top FP: web sạch nhưng mô hình dự đoán xác suất Phishing cao nhất
     fp_idx = np.where((y_true == 0) & (y_pred == 1))[0]
     fp_ranked = fp_idx[np.argsort(y_prob[fp_idx])[::-1][:top_n_each]]
     for idx in fp_ranked:
@@ -819,7 +770,6 @@ def analyze_logreg_errors(
             }
         )
 
-    # Top FN: web lừa đảo nhưng mô hình dự đoán xác suất Phishing thấp nhất
     fn_idx = np.where((y_true == 1) & (y_pred == 0))[0]
     fn_ranked = fn_idx[np.argsort(y_prob[fn_idx])[:top_n_each]]
     for idx in fn_ranked:
@@ -846,7 +796,6 @@ def export_group2_logreg_tables(
     artifacts: Group2LogRegArtifacts,
     tables_dir: Path,
 ) -> list[Path]:
-    """Xuất toàn bộ bảng kết quả Phân loại Nhóm 2 (Logistic Regression) với tiền tố tách biệt cho Thành viên 2."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
 
@@ -933,7 +882,6 @@ def run_group2_logreg_stage(
     repo_root: Path,
     save_outputs: bool = True,
 ) -> Group2LogRegArtifacts:
-    """Chạy trọn vẹn thực nghiệm Phân loại Nhóm 2 – Logistic Regression (Thành viên 2, Mục 2.4a, 2.4b)."""
     from src.visualization.plots import (
         plot_group2_logreg_coefficients,
         plot_group2_logreg_confusion_matrices,
@@ -950,14 +898,12 @@ def run_group2_logreg_stage(
     prep = prepare_preprocessed_data(cfg, repo_root)
     primary_split = prep.splits["split_4_1"]
 
-    # 1. Khảo sát Regularization L2 vs. L1 theo C trên kịch bản chuẩn 4:1 (Full 81D)
     reg_sweep_df, best_c_l2, best_c_l1 = run_logreg_regularization_sweep(
         split=primary_split,
         c_grid=c_grid,
         random_seed=random_seed,
     )
 
-    # 2. Chạy đầy đủ 3 tỷ lệ chia (4:1, 7:3, 6:4) x 4 không gian đặc trưng x 4 cấu hình Logistic Regression
     all_rows: list[dict[str, Any]] = []
     primary_evals: dict[str, ModelEvalResult] = {}
 
@@ -1008,14 +954,12 @@ def run_group2_logreg_stage(
     eval_full_l2 = primary_evals[key_l2_tuned]
     eval_url_l2 = primary_evals["LogReg (L2 Tuned – URL-Only)"]
 
-    # 3. Độ nhạy theo khoảng độ dài URL (`length_url`)
     length_sensitivity_df = analyze_logreg_length_sensitivity(
         split=primary_split,
         eval_full=eval_full_l2,
         eval_url_only=eval_url_l2,
     )
 
-    # 4. Giải thích hệ số trọng số w_j (L2 & L1)
     coefficients_df = extract_logreg_coefficients(
         model_l2=eval_full_l2.fitted_model,
         model_l1_tuned=primary_evals[key_l1_tuned].fitted_model,
@@ -1023,7 +967,6 @@ def run_group2_logreg_stage(
         feature_names=primary_split.feature_names,
     )
 
-    # 5. Phân tích chi tiết lỗi False Positive & False Negative
     error_profile_df, error_cases_df = analyze_logreg_errors(
         split=primary_split,
         eval_result=eval_full_l2,
@@ -1106,17 +1049,12 @@ def run_group2_logreg_stage(
     return artifacts
 
 
-# ---------------------------------------------------------------------------
-# Phân loại Nhóm 3 (Thành viên 3): SVM Kernel RBF (đối chứng SVM Linear)
-# ---------------------------------------------------------------------------
-
 SVM_C_GRID_DEFAULT: tuple[float, ...] = (0.1, 1.0, 10.0, 100.0)
 SVM_GAMMA_GRID_DEFAULT: tuple[str | float, ...] = (0.01, "scale", 0.1)
 
 
 @dataclass
 class Group3SVMArtifacts:
-    """Tổng hợp toàn bộ kết quả thực nghiệm Phân loại Nhóm 3 – SVM RBF & Linear (Mục 2.4a, 2.4b)."""
 
     all_scenarios_df: pd.DataFrame
     c_gamma_sweep_df: pd.DataFrame
@@ -1137,7 +1075,6 @@ def build_svm_classifier(
     random_seed: int = 42,
     cache_size: float = 500.0,
 ) -> SVC | LinearSVC:
-    """Khởi tạo bộ phân loại SVM: `SVC(kernel='rbf')` cho phi tuyến và `LinearSVC` (LIBLINEAR) cho đối chứng tuyến tính."""
     kernel_key = kernel.lower()
     if kernel_key == "rbf":
         return SVC(
@@ -1159,7 +1096,6 @@ def build_svm_classifier(
 
 
 def _format_gamma_label(gamma: str | float) -> str:
-    """Chuẩn hóa nhãn hiển thị cho siêu tham số `gamma`."""
     if isinstance(gamma, str):
         return gamma
     return f"{float(gamma):g}"
@@ -1178,12 +1114,6 @@ def _fit_eval_svm(
     feature_space: str,
     random_seed: int = 42,
 ) -> ModelEvalResult:
-    """Huấn luyện và đánh giá SVM (Train + Val, ROC-AUC/PR-AUC từ decision_function, #SV, độ trễ).
-
-    Với phân loại nhị phân (0/1), `decision_function(X)` và `predict(X)` của SVM tính cùng một tổng hạt nhân
-    `f(x) = sum(alpha_i * y_i * K(x_i, x)) + b` rồi lấy dấu `f(x) >= 0`. Tính `decision_function` một lần duy nhất
-    vừa khớp tuyệt đối về mặt toán học vừa tránh lặp phép tính kernel gấp đôi trên tập train/val.
-    """
     fitted = build_svm_classifier(
         kernel=kernel,
         C=C,
@@ -1216,8 +1146,6 @@ def _fit_eval_svm(
         n_sv_legit = int(fitted.n_support_[0]) if len(fitted.n_support_) >= 1 else 0
         n_sv_phish = int(fitted.n_support_[1]) if len(fitted.n_support_) >= 2 else 0
     else:
-        # Với LinearSVC (LIBLINEAR), suy luận rút gọn thành 1 vector trọng số w (O(d));
-        # vẫn ghi nhận số điểm nằm trong/trên vùng lề hinge (y_i * f(x_i) <= 1) trên tập train để đối chiếu.
         y_signed = np.where(y_train == 1, 1.0, -1.0)
         tr_margin = y_signed * y_train_score
         active_mask = tr_margin <= 1.0 + 1e-4
@@ -1284,7 +1212,6 @@ def run_svm_c_gamma_sweep(
     gamma_grid: list[str | float] | tuple[str | float, ...] | None = None,
     random_seed: int = 42,
 ) -> tuple[pd.DataFrame, float, str | float]:
-    """Khảo sát lưới siêu tham số (C, gamma) cho SVM Kernel RBF trên Full 81D để chẩn đoán Underfit/Optimal/Overfit."""
     cs = list(c_grid) if c_grid is not None else list(SVM_C_GRID_DEFAULT)
     gammas = list(gamma_grid) if gamma_grid is not None else list(SVM_GAMMA_GRID_DEFAULT)
 
@@ -1314,7 +1241,6 @@ def run_svm_c_gamma_sweep(
 
     df = pd.DataFrame(rows)
 
-    # Chọn cấu hình tối ưu: ưu tiên val_f1 cao nhất, hòa thì val_roc_auc cao hơn và overfit_gap_f1 nhỏ hơn
     ranked = df.sort_values(
         by=["val_f1", "val_roc_auc", "overfit_gap_f1"],
         ascending=[False, False, True],
@@ -1325,7 +1251,6 @@ def run_svm_c_gamma_sweep(
     best_gamma: str | float = best_gamma_str if best_gamma_str in ("scale", "auto") else float(best_gamma_str)
     best_val_f1 = float(df.loc[best_idx, "val_f1"])
 
-    # Phân vùng định tính Underfit / Optimal / Overfit rõ ràng từ số liệu thực nghiệm
     regimes: list[str] = []
     for idx, row in df.iterrows():
         gap = float(row["overfit_gap_f1"])
@@ -1353,10 +1278,8 @@ def analyze_svm_margin_and_errors(
     eval_rbf_url: ModelEvalResult,
     top_n_each: int = 8,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Phân tích phân phối biên quyết định `decision_function(X)` và hồ sơ lỗi FP/FN cho SVM."""
     y_true = split.y_val.values
 
-    # 1. Bảng tổng hợp phân phối decision_function theo 2 lớp thực tế cho 3 cấu hình tiêu biểu
     summary_rows: list[dict[str, Any]] = []
     compare_evals = [
         ("SVM RBF Tuned – Full (81D)", eval_rbf_full),
@@ -1396,7 +1319,6 @@ def analyze_svm_margin_and_errors(
         )
     margin_summary_df = pd.DataFrame(summary_rows)
 
-    # 2. Hồ sơ chi tiết theo 4 nhóm kết quả (TN, FP, FN, TP) của SVM RBF Tuned (Full 81D)
     y_pred = eval_rbf_full.y_val_pred
     scores_primary = eval_rbf_full.y_val_score
     X_raw = split.X_val_raw.reset_index(drop=True)
@@ -1429,7 +1351,6 @@ def analyze_svm_margin_and_errors(
         outcome_rows.append(row)
     margin_outcome_df = pd.DataFrame(outcome_rows)
 
-    # 3. Top trường hợp FP & FN có |decision_function| lớn nhất (mô hình tự tin nhất nhưng đoán sai)
     case_rows: list[dict[str, Any]] = []
     fp_idx = np.where((y_true == 0) & (y_pred == 1))[0]
     fp_ranked = fp_idx[np.argsort(scores_primary[fp_idx])[::-1][:top_n_each]]
@@ -1478,7 +1399,6 @@ def build_svm_deployment_tradeoff_df(
     tuned_model_name: str,
     linear_model_name: str,
 ) -> pd.DataFrame:
-    """Tổng hợp bảng đánh đổi Độ chính xác vs. Số Support Vectors vs. Tốc độ suy luận (split_4_1)."""
     df_4_1 = all_scenarios_df[
         (all_scenarios_df["split_name"] == "split_4_1")
         & (all_scenarios_df["model"].isin([tuned_model_name, linear_model_name]))
@@ -1520,7 +1440,6 @@ def export_group3_svm_tables(
     artifacts: Group3SVMArtifacts,
     tables_dir: Path,
 ) -> list[Path]:
-    """Xuất toàn bộ bảng kết quả Phân loại Nhóm 3 (SVM RBF & Linear) với tiền tố tách biệt cho Thành viên 3."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
 
@@ -1625,7 +1544,6 @@ def run_group3_svm_stage(
     c_grid: list[float] | tuple[float, ...] | None = None,
     gamma_grid: list[str | float] | tuple[str | float, ...] | None = None,
 ) -> Group3SVMArtifacts:
-    """Chạy trọn vẹn thực nghiệm Phân loại Nhóm 3 – SVM RBF & SVM Linear (Thành viên 3, Mục 2.4a, 2.4b)."""
     from src.visualization.plots import (
         plot_group3_svm_c_gamma_regularization,
         plot_group3_svm_confusion_matrices,
@@ -1640,7 +1558,6 @@ def run_group3_svm_stage(
     prep = prepare_preprocessed_data(cfg, repo_root)
     primary_split = prep.splits["split_4_1"]
 
-    # 1. Khảo sát lưới (C, gamma) trên kịch bản chuẩn 4:1 (Full 81D)
     c_gamma_sweep_df, best_c, best_gamma = run_svm_c_gamma_sweep(
         split=primary_split,
         c_grid=c_grid,
@@ -1655,7 +1572,6 @@ def run_group3_svm_stage(
     tuned_name = f"SVM (RBF, C={best_c:g}, gamma={best_gamma_lbl} – Tuned)"
     overfit_name = "SVM (RBF, C=100, gamma=0.1 – Overfit)"
 
-    # 2. Chạy đầy đủ 3 tỷ lệ chia (4:1, 7:3, 6:4) x 4 không gian đặc trưng x 5 cấu hình SVM
     all_rows: list[dict[str, Any]] = []
     primary_evals: dict[str, ModelEvalResult] = {}
 
@@ -1672,7 +1588,6 @@ def run_group3_svm_stage(
                 (tuned_name, "rbf", best_c, best_gamma),
                 (overfit_name, "rbf", 100.0, 0.1),
             ]
-            # Tránh lặp nếu cấu hình tối ưu trùng với Default (C=1, gamma=scale)
             seen_configs: set[tuple[str, float, str]] = set()
             for model_name, kernel_name, c_val, g_val in models_spec:
                 cfg_sig = (kernel_name, float(c_val), _format_gamma_label(g_val))
@@ -1716,7 +1631,6 @@ def run_group3_svm_stage(
     eval_linear_full = primary_evals[linear_name]
     eval_rbf_url = primary_evals["SVM RBF Tuned – URL-Only"]
 
-    # 3. Phân tích phân phối biên quyết định `decision_function(X)` và hồ sơ lỗi FP/FN
     margin_summary_df, margin_outcome_df, error_cases_df = analyze_svm_margin_and_errors(
         split=primary_split,
         eval_rbf_full=eval_rbf_full,
@@ -1725,7 +1639,6 @@ def run_group3_svm_stage(
         top_n_each=8,
     )
 
-    # 4. Bảng đánh đổi độ chính xác – Support Vectors – tốc độ suy luận thực tế
     deployment_tradeoff_df = build_svm_deployment_tradeoff_df(
         all_scenarios_df=all_scenarios_df,
         tuned_model_name=tuned_name,
@@ -1752,7 +1665,6 @@ def run_group3_svm_stage(
         figures_dir = repo_root / "outputs" / "figures"
         figures_dir.mkdir(parents=True, exist_ok=True)
 
-        # Biểu đồ 1: Ma trận nhầm lẫn (4 cấu hình tiêu biểu trên Validation 4:1)
         cm_targets = [
             eval_rbf_full,
             eval_linear_full,
@@ -1764,7 +1676,6 @@ def run_group3_svm_stage(
             out_path=figures_dir / "fig_2_4_group3_svm_confusion_matrices.png",
         )
 
-        # Biểu đồ 2: Đường cong ROC-AUC & Precision-Recall (tính từ decision_function)
         y_val_arr = primary_split.y_val.values
         roc_data: list[tuple[str, np.ndarray, np.ndarray, float]] = []
         pr_data: list[tuple[str, np.ndarray, np.ndarray, float]] = []
@@ -1792,7 +1703,6 @@ def run_group3_svm_stage(
             out_path=figures_dir / "fig_2_4_group3_svm_roc_pr_curves.png",
         )
 
-        # Biểu đồ 3: Phân phối giá trị hàm quyết định decision_function(X) & biên phân tách (margin)
         plot_group3_svm_decision_margin(
             y_true=y_val_arr,
             scores_rbf_full=eval_rbf_full.y_val_score,
@@ -1803,7 +1713,6 @@ def run_group3_svm_stage(
             out_path=figures_dir / "fig_2_4_group3_svm_decision_margin.png",
         )
 
-        # Biểu đồ 4: Heatmap & Line chart hiệu năng Train–Val + Support Vectors theo (C, gamma)
         plot_group3_svm_c_gamma_regularization(
             c_gamma_sweep_df=c_gamma_sweep_df,
             best_c=best_c,
@@ -1811,7 +1720,6 @@ def run_group3_svm_stage(
             out_path=figures_dir / "fig_2_4_group3_svm_c_gamma_regularization.png",
         )
 
-        # Biểu đồ 5: So sánh Không gian đặc trưng (URL-Only vs. PCA/FA vs. Full) & Tốc độ suy luận
         plot_group3_svm_deployment_tradeoff(
             deployment_tradeoff_df=deployment_tradeoff_df,
             out_path=figures_dir / "fig_2_4_group3_svm_deployment_tradeoff.png",
@@ -1820,17 +1728,7 @@ def run_group3_svm_stage(
     return artifacts
 
 
-# ---------------------------------------------------------------------------
-# Tổng hợp đối sánh 04 mô hình chủ lực từ cả 03 thành viên (Mục 2.4 – Tổng kết)
-# ---------------------------------------------------------------------------
-
 def build_all_classifiers_summary(tables_dir: Path) -> pd.DataFrame:
-    """Đọc bảng kết quả từ cả 03 thành viên và hợp nhất 04 mô hình chủ lực đã tinh chỉnh.
-
-    Bao gồm đầy đủ 03 tỷ lệ chia (`split_4_1`, `split_7_3`, `split_6_4`) và 04 không gian đặc trưng
-    (`Full_Raw_Scaled`, `PCA_90pct`, `FactorAnalysis_1_3`, `URL_Only_Scaled`) để phục vụ
-    đối sánh Gốc vs. Giảm chiều và phân tích đánh đổi độ chính xác – tốc độ triển khai 2 tầng.
-    """
     g1_path = tables_dir / "table_2_4_group1_all_scenarios.csv"
     g2_path = tables_dir / "classification_member2_logreg_all_scenarios.csv"
     g3_path = tables_dir / "classification_member3_svm_all_scenarios.csv"
@@ -1845,7 +1743,6 @@ def build_all_classifiers_summary(tables_dir: Path) -> pd.DataFrame:
     df_g2 = pd.read_csv(g2_path)
     df_g3 = pd.read_csv(g3_path)
 
-    # Chọn đúng cấu hình đại diện đã hiệu chỉnh (Tuned / Pruned) của từng mô hình chủ lực
     sel_gnb = df_g1[df_g1["model"].str.contains(r"GaussianNB \(Tuned", regex=True)].copy()
     sel_dt = df_g1[df_g1["model"] == "DecisionTree (Pruned)"].copy()
     sel_lr = df_g2[df_g2["model"].str.contains(r"LogReg \(L2, C=1 – Tuned", regex=True)].copy()
@@ -1971,7 +1868,6 @@ def export_all_classifiers_summary(
     summary_df: pd.DataFrame,
     tables_dir: Path,
 ) -> list[Path]:
-    """Xuất bảng tổng hợp duy nhất `summary_all_classifiers.csv` và phiên bản Markdown báo cáo."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
 
@@ -1979,7 +1875,6 @@ def export_all_classifiers_summary(
     summary_df.to_csv(csv_path, index=False, encoding="utf-8-sig")
     saved.append(csv_path)
 
-    # Bảng 1: Kịch bản chuẩn 4:1 – Đầy đủ 4 không gian (Full vs. PCA 90% vs. FA 1/3 vs. URL-Only)
     t1_cols = [
         "feature_space_label",
         "model_group",
@@ -2013,7 +1908,6 @@ def export_all_classifiers_summary(
         }
     )
 
-    # Bảng 2: Độ ổn định qua 03 tỷ lệ chia (4:1, 7:3, 6:4) – Gốc (81D) vs. Giảm chiều (PCA 90% – 52D)
     df_3splits = summary_df[summary_df["feature_space"].isin(["Full_Raw_Scaled", "PCA_90pct"])][
         [
             "split_label",
@@ -2044,7 +1938,6 @@ def export_all_classifiers_summary(
         }
     )
 
-    # Bảng 3: Tổng hợp trung bình ± độ lệch chuẩn qua 3 tỷ lệ chia (Gốc 81D vs. PCA 90% vs. URL-Only)
     agg_rows: list[dict[str, Any]] = []
     for sp in ("Full_Raw_Scaled", "PCA_90pct", "FactorAnalysis_1_3", "URL_Only_Scaled"):
         for m_name in ("Gaussian Naïve Bayes", "Decision Tree (Pruned)", "Logistic Regression (L2)", "SVM (Kernel RBF)"):
@@ -2091,7 +1984,6 @@ def run_all_classifiers_summary_stage(
     repo_root: Path,
     save_outputs: bool = True,
 ) -> pd.DataFrame:
-    """Tổng hợp bảng `summary_all_classifiers.csv/.md` và vẽ 02 biểu đồ đối sánh tổng kết toàn dự án."""
     from src.visualization.plots import (
         plot_all_classifiers_accuracy_latency_tradeoff,
         plot_all_classifiers_f1_auc_comparison,

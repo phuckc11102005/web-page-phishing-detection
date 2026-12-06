@@ -6,22 +6,22 @@
 
 | feature_space | n_features | model | train_f1 | val_f1 | overfit_gap_f1 | val_accuracy | val_recall | val_fpr | val_roc_auc | infer_us_per_url |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Full_Raw_Scaled | 81 | GaussianNB (Default, vs=1e-9) | 0.5583 | 0.5685 | -0.0101 | 0.6912 | 0.4068 | 0.0245 | 0.9264 | 1.52 |
-| Full_Raw_Scaled | 81 | GaussianNB (Tuned, vs=1e-02) | 0.66 | 0.6715 | -0.0115 | 0.7428 | 0.5258 | 0.0402 | 0.926 | 1.76 |
-| Full_Raw_Scaled | 81 | DecisionTree (Unpruned) | 1.0 | 0.9346 | 0.0654 | 0.9348 | 0.9309 | 0.0612 | 0.9348 | 0.27 |
-| Full_Raw_Scaled | 81 | DecisionTree (Pruned) | 0.9432 | 0.9285 | 0.0147 | 0.9287 | 0.9256 | 0.0682 | 0.9665 | 0.2 |
-| URL_Only_Scaled | 55 | GaussianNB (Default, vs=1e-9) | 0.5223 | 0.5248 | -0.0025 | 0.6689 | 0.3657 | 0.028 | 0.8668 | 1.42 |
-| URL_Only_Scaled | 55 | GaussianNB (Tuned, vs=1e-02) | 0.6315 | 0.6357 | -0.0042 | 0.7222 | 0.4847 | 0.0402 | 0.8666 | 0.95 |
-| URL_Only_Scaled | 55 | DecisionTree (Unpruned) | 0.997 | 0.8752 | 0.1218 | 0.8758 | 0.8714 | 0.1199 | 0.8752 | 0.27 |
-| URL_Only_Scaled | 55 | DecisionTree (Pruned) | 0.8785 | 0.871 | 0.0076 | 0.8683 | 0.8889 | 0.1522 | 0.9293 | 0.22 |
-| PCA_90pct | 52 | GaussianNB (Default, vs=1e-9) | 0.626 | 0.6361 | -0.0101 | 0.7122 | 0.5031 | 0.0787 | 0.8725 | 0.61 |
-| PCA_90pct | 52 | GaussianNB (Tuned, vs=1e-02) | 0.6027 | 0.6134 | -0.0106 | 0.7038 | 0.4698 | 0.0621 | 0.879 | 0.41 |
-| PCA_90pct | 52 | DecisionTree (Unpruned) | 1.0 | 0.8873 | 0.1127 | 0.8876 | 0.8854 | 0.1102 | 0.8876 | 0.22 |
-| PCA_90pct | 52 | DecisionTree (Pruned) | 0.9238 | 0.8935 | 0.0304 | 0.8937 | 0.8915 | 0.1041 | 0.9407 | 0.2 |
-| FactorAnalysis_1_3 | 27 | GaussianNB (Default, vs=1e-9) | 0.6554 | 0.6737 | -0.0183 | 0.7288 | 0.5599 | 0.1024 | 0.8615 | 0.29 |
-| FactorAnalysis_1_3 | 27 | GaussianNB (Tuned, vs=1e-02) | 0.6517 | 0.6681 | -0.0163 | 0.7266 | 0.5503 | 0.0971 | 0.8624 | 0.64 |
-| FactorAnalysis_1_3 | 27 | DecisionTree (Unpruned) | 1.0 | 0.8772 | 0.1228 | 0.8784 | 0.8688 | 0.112 | 0.8784 | 0.17 |
-| FactorAnalysis_1_3 | 27 | DecisionTree (Pruned) | 0.9189 | 0.9023 | 0.0167 | 0.902 | 0.9046 | 0.1006 | 0.9352 | 0.29 |
+| Full_Raw_Scaled | 81 | GaussianNB (Default, vs=1e-9) | 0.5583 | 0.5685 | -0.0101 | 0.6912 | 0.4068 | 0.0245 | 0.9264 | 1.13 |
+| Full_Raw_Scaled | 81 | GaussianNB (Tuned, vs=1e-02) | 0.66 | 0.6715 | -0.0115 | 0.7428 | 0.5258 | 0.0402 | 0.926 | 1.12 |
+| Full_Raw_Scaled | 81 | DecisionTree (Unpruned) | 1.0 | 0.9346 | 0.0654 | 0.9348 | 0.9309 | 0.0612 | 0.9348 | 0.23 |
+| Full_Raw_Scaled | 81 | DecisionTree (Pruned) | 0.9432 | 0.9285 | 0.0147 | 0.9287 | 0.9256 | 0.0682 | 0.9665 | 0.19 |
+| URL_Only_Scaled | 55 | GaussianNB (Default, vs=1e-9) | 0.5223 | 0.5248 | -0.0025 | 0.6689 | 0.3657 | 0.028 | 0.8668 | 0.6 |
+| URL_Only_Scaled | 55 | GaussianNB (Tuned, vs=1e-02) | 0.6315 | 0.6357 | -0.0042 | 0.7222 | 0.4847 | 0.0402 | 0.8666 | 0.4 |
+| URL_Only_Scaled | 55 | DecisionTree (Unpruned) | 0.997 | 0.8752 | 0.1218 | 0.8758 | 0.8714 | 0.1199 | 0.8752 | 0.28 |
+| URL_Only_Scaled | 55 | DecisionTree (Pruned) | 0.8785 | 0.871 | 0.0076 | 0.8683 | 0.8889 | 0.1522 | 0.9293 | 0.15 |
+| PCA_90pct | 52 | GaussianNB (Default, vs=1e-9) | 0.626 | 0.6361 | -0.0101 | 0.7122 | 0.5031 | 0.0787 | 0.8725 | 0.51 |
+| PCA_90pct | 52 | GaussianNB (Tuned, vs=1e-02) | 0.6027 | 0.6134 | -0.0106 | 0.7038 | 0.4698 | 0.0621 | 0.879 | 0.39 |
+| PCA_90pct | 52 | DecisionTree (Unpruned) | 1.0 | 0.8873 | 0.1127 | 0.8876 | 0.8854 | 0.1102 | 0.8876 | 0.21 |
+| PCA_90pct | 52 | DecisionTree (Pruned) | 0.9238 | 0.8935 | 0.0304 | 0.8937 | 0.8915 | 0.1041 | 0.9407 | 0.15 |
+| FactorAnalysis_1_3 | 27 | GaussianNB (Default, vs=1e-9) | 0.6554 | 0.6737 | -0.0183 | 0.7288 | 0.5599 | 0.1024 | 0.8615 | 0.28 |
+| FactorAnalysis_1_3 | 27 | GaussianNB (Tuned, vs=1e-02) | 0.6517 | 0.6681 | -0.0163 | 0.7266 | 0.5503 | 0.0971 | 0.8624 | 0.27 |
+| FactorAnalysis_1_3 | 27 | DecisionTree (Unpruned) | 1.0 | 0.8772 | 0.1228 | 0.8784 | 0.8688 | 0.112 | 0.8784 | 0.16 |
+| FactorAnalysis_1_3 | 27 | DecisionTree (Pruned) | 0.9189 | 0.9023 | 0.0167 | 0.902 | 0.9046 | 0.1006 | 0.9352 | 0.11 |
 
 ## 2. Chẩn Đoán Overfitting & Hiệu Quả Cắt Tỉa Decision Tree (Full Features – 4:1)
 

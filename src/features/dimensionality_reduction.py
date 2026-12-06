@@ -1,9 +1,3 @@
-"""Module giảm chiều dữ liệu (Mục 2.2 & Mục 2.4c): PCA, Factor Analysis và t-SNE (2D).
-
-Mọi bộ biến đổi (PCA, Factor Analysis) tuân thủ tuyệt đối quy tắc Zero Data Leakage:
-chỉ `fit` trên tập `X_train_scaled` sau đó `transform` lên `X_val_scaled`.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,7 +16,6 @@ from src.data.preprocess import DatasetSplit, prepare_preprocessed_data
 
 @dataclass
 class ReducedSplit:
-    """Kết quả giảm chiều không rò rỉ cho một phép chia train/validation."""
 
     method: str
     n_components: int
@@ -36,7 +29,6 @@ class ReducedSplit:
 
 @dataclass
 class DimRedArtifacts:
-    """Tổng hợp toàn bộ kết quả thực nghiệm Mục 2.2 (PCA, Factor Analysis, t-SNE 2D)."""
 
     split_name: str
     n_features_input: int
@@ -60,12 +52,10 @@ class DimRedArtifacts:
 
 
 def compute_one_third_dim(n_features: int) -> int:
-    """Tính số chiều xấp xỉ 1/3 số chiều ban đầu theo yêu cầu Mục 2.4(c)."""
     return max(1, round(n_features / 3))
 
 
 def build_reducer(method: str, n_components: int | float | None, random_seed: int = 42):
-    """Khởi tạo mô hình giảm chiều dữ liệu đã chốt theo Phương án 3."""
     method_key = method.lower()
     if method_key == "pca":
         return PCA(n_components=n_components, random_state=random_seed)
@@ -88,7 +78,6 @@ def _reconstruct_from_reducer(
     reducer: PCA | FactorAnalysis,
     Z: np.ndarray,
 ) -> np.ndarray:
-    """Tái tạo lại dữ liệu gốc từ không gian giảm chiều để tính sai số tái tạo (MSE)."""
     if isinstance(reducer, PCA):
         return reducer.inverse_transform(Z)
     if isinstance(reducer, FactorAnalysis):
@@ -102,7 +91,6 @@ def fit_transform_split(
     n_components: int | float,
     random_seed: int = 42,
 ) -> ReducedSplit:
-    """Fit bộ giảm chiều (PCA hoặc Factor Analysis) CHỈ trên tập train và transform lên train/val."""
     method_key = method.lower()
     if method_key not in ("pca", "factor_analysis"):
         raise ValueError("fit_transform_split chỉ hỗ trợ 'pca' hoặc 'factor_analysis'.")
@@ -143,7 +131,6 @@ def _top_loading_features(
     feature_names: list[str],
     top_k: int = 3,
 ) -> str:
-    """Trả về chuỗi Top K đặc trưng gốc có hệ số tải tuyệt đối lớn nhất trên một thành phần."""
     order = np.argsort(np.abs(loading_row))[::-1][:top_k]
     return ", ".join(f"{feature_names[idx]} ({loading_row[idx]:+.2f})" for idx in order)
 
@@ -153,7 +140,6 @@ def compute_pca_variance_milestones(
     n_features_input: int,
     variance_threshold: float = 0.90,
 ) -> tuple[pd.DataFrame, int, int, int]:
-    """Tính phương sai giải thích và phương sai tích lũy của PCA tại các mốc số chiều quan trọng."""
     evr = pca_full.explained_variance_ratio_
     cum_evr = np.cumsum(evr)
 
@@ -174,7 +160,6 @@ def compute_pca_variance_milestones(
         (n_features_input, "Toàn bộ không gian đặc trưng sạch"),
     ]
 
-    # Khử trùng mốc nếu có 2 nhãn cùng rơi vào một số chiều
     seen: dict[int, str] = {}
     for k, note in candidate_dims:
         if 1 <= k <= n_features_input:
@@ -205,7 +190,6 @@ def compute_component_stats(
     explained_ratio: np.ndarray | None = None,
     max_components: int = 10,
 ) -> pd.DataFrame:
-    """Tính tham số thống kê (mean, std, min, quartiles, max, skewness), tương quan nhãn và top loadings."""
     cols = list(Z_train.columns[:max_components])
     records: list[dict[str, Any]] = []
 
@@ -243,7 +227,6 @@ def compute_component_stats(
 
 
 def _fa_explained_variance_ratios(fa: FactorAnalysis, X_train_scaled: np.ndarray) -> np.ndarray:
-    """Tính tỷ lệ phương sai chung (common variance ratio) mà mỗi nhân tố ẩn giải thích."""
     total_var = float(np.sum(np.var(X_train_scaled, axis=0, ddof=0)))
     factor_vars = np.sum(fa.components_ ** 2, axis=1)
     if total_var <= 0:
@@ -252,7 +235,6 @@ def _fa_explained_variance_ratios(fa: FactorAnalysis, X_train_scaled: np.ndarray
 
 
 def _df_to_markdown(df: pd.DataFrame) -> str:
-    """Chuyển DataFrame sang bảng Markdown sạch mà không phụ thuộc gói `tabulate`."""
     headers = [str(col) for col in df.columns]
     lines = [
         "| " + " | ".join(headers) + " |",
@@ -265,7 +247,6 @@ def _df_to_markdown(df: pd.DataFrame) -> str:
 
 
 def export_dimred_tables(artifacts: DimRedArtifacts, tables_dir: Path) -> list[Path]:
-    """Xuất toàn bộ bảng thống kê & so sánh Mục 2.2 vào `outputs/tables/`."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
 
@@ -314,7 +295,6 @@ def run_dimred_stage(
     repo_root: Path,
     save_outputs: bool = True,
 ) -> DimRedArtifacts:
-    """Chạy trọn vẹn Giai đoạn 2.2: PCA, Factor Analysis, t-SNE 2D, xuất bảng & biểu đồ 300 DPI."""
     from src.visualization.plots import (
         plot_dimred_2d_comparison,
         plot_pca_explained_variance,
@@ -331,7 +311,6 @@ def run_dimred_stage(
     split = prep.splits[primary_split_name]
     n_features = len(split.feature_names)
 
-    # 1. PCA toàn phần (fit CHỈ trên X_train_scaled) để phân tích phổ phương sai giải thích
     pca_full = PCA(n_components=None, random_state=random_seed)
     pca_full.fit(split.X_train_scaled.values)
 
@@ -341,7 +320,6 @@ def run_dimred_stage(
         variance_threshold=variance_threshold,
     )
 
-    # 2. Fit các cấu hình PCA & Factor Analysis (Zero Leakage: chỉ fit trên train)
     pca_pairwise = fit_transform_split(split, "pca", n_components=n_pairwise, random_seed=random_seed)
     pca_one_third = fit_transform_split(split, "pca", n_components=k_one_third, random_seed=random_seed)
     pca_90 = fit_transform_split(split, "pca", n_components=k_90, random_seed=random_seed)
@@ -349,7 +327,6 @@ def run_dimred_stage(
     fa_pairwise = fit_transform_split(split, "factor_analysis", n_components=n_pairwise, random_seed=random_seed)
     fa_one_third = fit_transform_split(split, "factor_analysis", n_components=k_one_third, random_seed=random_seed)
 
-    # 3. Thống kê các thành phần chính PCA & nhân tố ẩn Factor Analysis (top 10)
     pca_top10 = fit_transform_split(split, "pca", n_components=min(10, n_features), random_seed=random_seed)
     fa_top10 = fit_transform_split(split, "factor_analysis", n_components=min(10, n_features), random_seed=random_seed)
 
@@ -371,14 +348,12 @@ def run_dimred_stage(
         max_components=10,
     )
 
-    # 4. t-SNE 2D trên tập validation (2.286 mẫu chưa từng thấy) chỉ phục vụ trực quan hóa phi tuyến
     tsne = build_reducer("tsne", n_components=2, random_seed=random_seed)
     t0_tsne = time.perf_counter()
     Z_val_tsne = tsne.fit_transform(split.X_val_scaled.values)
     tsne_time_sec = time.perf_counter() - t0_tsne
     tsne_val_2d = pd.DataFrame(Z_val_tsne, columns=["tSNE1", "tSNE2"], index=split.X_val_scaled.index)
 
-    # 5. Bảng so sánh định lượng PCA vs. Factor Analysis (và t-SNE 2D tham chiếu)
     pca_evr_6 = float(np.sum(pca_pairwise.reducer.explained_variance_ratio_) * 100.0)
     pca_evr_1_3 = float(np.sum(pca_one_third.reducer.explained_variance_ratio_) * 100.0)
     pca_evr_90 = float(np.sum(pca_90.reducer.explained_variance_ratio_) * 100.0)

@@ -38,3 +38,13 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Tệp tạm xuất báo cáo/slide và gói nộp LMS cục bộ
+report/_build_hus_report.html
+report/_cache_figs/
+report/BaoCao_ML_Phishing_Detection.docx
+slides/_build_hus_slides.html
+scripts/export_report_docx.py
+scripts/export_report_pdf.py
+scripts/export_slides.py
+submission/

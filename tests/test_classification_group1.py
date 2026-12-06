@@ -1,5 +1,3 @@
-"""Kiểm thử đơn vị cho Mục 2.4 (Phân loại Nhóm 1: GaussianNB & Decision Tree)."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -32,10 +30,9 @@ def primary_split():
 
 
 def test_dt_pruning_reduces_overfitting_gap(primary_split) -> None:
-    """Đảm bảo cắt tỉa Decision Tree giảm rõ rệt khoảng cách Overfitting (Train - Val) và số lá."""
     _, pruning_df = run_dt_overfitting_and_pruning_study(primary_split, random_seed=42)
     unpruned = pruning_df.iloc[0]
-    pruned = pruning_df.iloc[3]  # depth=10, leaf=5, ccp=0.001
+    pruned = pruning_df.iloc[3]
 
     assert unpruned["train_f1"] > 0.99
     assert pruned["tree_leaves"] < unpruned["tree_leaves"]
@@ -43,7 +40,6 @@ def test_dt_pruning_reduces_overfitting_gap(primary_split) -> None:
 
 
 def test_gnb_smoothing_sweep_returns_valid_metrics(primary_split) -> None:
-    """Đảm bảo khảo sát var_smoothing trả về đầy đủ chỉ số Train/Val hợp lệ."""
     sweep_df, best_vs = run_gnb_smoothing_sweep(primary_split)
     assert best_vs in sweep_df["var_smoothing"].values
     assert (sweep_df["val_roc_auc"] > 0.70).all()
@@ -51,7 +47,6 @@ def test_gnb_smoothing_sweep_returns_valid_metrics(primary_split) -> None:
 
 
 def test_decision_tree_outperforms_gnb_on_full_features(primary_split) -> None:
-    """Đảm bảo Decision Tree (phi tuyến) đạt F1/AUC cao hơn GaussianNB trên tập đặc trưng đầy đủ."""
     gnb = evaluate_binary_classifier(
         GaussianNB(var_smoothing=1e-2),
         "GNB",

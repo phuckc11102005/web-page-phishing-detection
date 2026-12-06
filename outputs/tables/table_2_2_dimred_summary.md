@@ -25,12 +25,12 @@
 
 | method | n_components | scenario | variance_explained_pct | train_recon_mse | val_recon_mse | max_abs_corr_status | val_class_silhouette_2d | val_class_silhouette_full | fit_time_sec |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PCA | 6 | Trực quan hóa 6 thành phần đầu | 31.97 | 0.6803 | 0.62 | 0.4333 | 0.2 | 0.1452 | 0.006 |
-| Factor Analysis | 6 | So sánh trực tiếp 6 nhân tố ẩn | 27.66 | 0.7092 | 0.6482 | 0.2897 | 0.0632 | 0.0913 | 0.842 |
+| PCA | 6 | Trực quan hóa 6 thành phần đầu | 31.97 | 0.6803 | 0.62 | 0.4333 | 0.2 | 0.1452 | 0.005 |
+| Factor Analysis | 6 | So sánh trực tiếp 6 nhân tố ẩn | 27.66 | 0.7092 | 0.6482 | 0.2897 | 0.0632 | 0.0913 | 0.782 |
 | PCA | 27 | Giảm còn 1/3 chiều (27 chiều) | 66.22 | 0.3378 | 0.3215 | 0.4333 | 0.2 | 0.0836 | 0.006 |
-| Factor Analysis | 27 | Giảm còn 1/3 chiều (27 nhân tố) | 51.08 | 0.4417 | 0.3776 | 0.3986 | 0.0632 | 0.0543 | 0.743 |
-| PCA | 52 | Bảo tồn >= 90% phương sai (52 chiều) | 90.34 | 0.0966 | 0.102 | 0.4333 | 0.2 | 0.0647 | 0.007 |
-| t-SNE (2D Visual) | 2 | Trực quan hóa phi tuyến 2D (tập Validation) | nan | nan | nan | 0.5976 | 0.2371 | 0.2371 | 6.299 |
+| Factor Analysis | 27 | Giảm còn 1/3 chiều (27 nhân tố) | 51.08 | 0.4417 | 0.3776 | 0.3986 | 0.0632 | 0.0543 | 0.681 |
+| PCA | 52 | Bảo tồn >= 90% phương sai (52 chiều) | 90.34 | 0.0966 | 0.102 | 0.4333 | 0.2 | 0.0647 | 0.006 |
+| t-SNE (2D Visual) | 2 | Trực quan hóa phi tuyến 2D (tập Validation) | nan | nan | nan | 0.5976 | 0.2371 | 0.2371 | 5.841 |
 
 ## 3. Thống Kê & Tương Quan Nhãn Của 10 Thành Phần Chính Đầu Tiên (PCA)
 

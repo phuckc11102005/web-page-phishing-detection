@@ -1,5 +1,3 @@
-"""Kiểm thử đơn vị cho Mục 2.1 (Tiền xử lý, chia phân tầng và chống rò rỉ dữ liệu)."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -31,7 +29,6 @@ def preprocess_artifacts():
 
 
 def test_feature_groups_partition_87_columns(preprocess_artifacts) -> None:
-    """Đảm bảo 3 nhóm URL (56) + HTML (24) + External (7) bao phủ đủ 87 cột đặc trưng gốc."""
     assert len(URL_FEATURES) == 56
     assert len(HTML_FEATURES) == 24
     assert len(EXTERNAL_FEATURES) == 7
@@ -40,7 +37,6 @@ def test_feature_groups_partition_87_columns(preprocess_artifacts) -> None:
 
 
 def test_url_separated_and_labels_encoded(preprocess_artifacts) -> None:
-    """Đảm bảo cột `url` không nằm trong X và nhãn `status` được mã hóa nhị phân 0/1."""
     assert "url" not in preprocess_artifacts.X.columns
     assert "status" not in preprocess_artifacts.X.columns
     assert set(preprocess_artifacts.y.unique()) == {0, 1}
@@ -48,7 +44,6 @@ def test_url_separated_and_labels_encoded(preprocess_artifacts) -> None:
 
 
 def test_zero_variance_columns_removed(preprocess_artifacts) -> None:
-    """Đảm bảo không còn cột phương sai bằng 0 trong ma trận đặc trưng X sau làm sạch."""
     dropped = preprocess_artifacts.cleaning_summary["dropped_zero_variance_cols"]
     assert len(dropped) == 6
     assert all(preprocess_artifacts.X[col].nunique() > 1 for col in preprocess_artifacts.X.columns)
@@ -56,7 +51,6 @@ def test_zero_variance_columns_removed(preprocess_artifacts) -> None:
 
 
 def test_three_stratified_splits_and_zero_leakage(preprocess_artifacts) -> None:
-    """Kiểm chứng đủ 3 tỷ lệ 4:1, 7:3, 6:4, bảo toàn phân tầng và StandardScaler chỉ fit trên train."""
     expected_splits = {"split_4_1": 0.20, "split_7_3": 0.30, "split_6_4": 0.40}
     assert set(preprocess_artifacts.splits.keys()) == set(expected_splits.keys())
 
@@ -67,19 +61,15 @@ def test_three_stratified_splits_and_zero_leakage(preprocess_artifacts) -> None:
         sp = preprocess_artifacts.splits[name]
         n_total = len(preprocess_artifacts.X)
 
-        # Kiểm tra tỷ lệ kích thước và không chồng lấn chỉ số
         assert len(sp.X_train_raw) + len(sp.X_val_raw) == n_total
         assert abs(len(sp.X_val_raw) / n_total - expected_test_size) < 0.002
         assert set(sp.X_train_raw.index).isdisjoint(set(sp.X_val_raw.index))
 
-        # Kiểm tra bảo toàn phân tầng (stratify=y)
         assert abs(float(sp.y_train.mean()) - overall_phish_rate) < 0.005
         assert abs(float(sp.y_val.mean()) - overall_phish_rate) < 0.005
 
-        # Kiểm tra ZERO DATA LEAKAGE: scaler.mean_ phải khớp tuyệt đối X_train_raw, KHÔNG khớp toàn tập
         np.testing.assert_allclose(sp.scaler.mean_, sp.X_train_raw.mean(axis=0).values, rtol=1e-6, atol=1e-6)
         assert not np.allclose(sp.scaler.mean_, full_mean, rtol=1e-6, atol=1e-6)
 
-        # Trên tập train đã chuẩn hóa: mean ≈ 0 và std(ddof=0) ≈ 1
         np.testing.assert_allclose(sp.X_train_scaled.mean(axis=0).values, 0.0, atol=1e-10)
         np.testing.assert_allclose(sp.X_train_scaled.std(axis=0, ddof=0).values, 1.0, atol=1e-6)

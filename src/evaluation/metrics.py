@@ -1,5 +1,3 @@
-"""Module tính toán các độ đo đánh giá cho Phân cụm, Phân loại và Hồi quy."""
-
 import numpy as np
 from sklearn.metrics import (
     accuracy_score,
@@ -21,7 +19,6 @@ from sklearn.metrics import (
 
 
 def compute_cluster_purity(y_true, cluster_labels) -> float:
-    """Tính độ thuần khiết cụm (Cluster Purity): (1/N) * sum_c max_j |C_c ∩ Y_j|."""
     y_arr = np.asarray(y_true)
     c_arr = np.asarray(cluster_labels)
     if len(y_arr) == 0:
@@ -35,7 +32,6 @@ def compute_cluster_purity(y_true, cluster_labels) -> float:
 
 
 def evaluate_classification(y_true, y_pred, y_score=None) -> dict[str, float]:
-    """Tính bộ độ đo chuẩn cho bài toán phân loại nhị phân."""
     metrics = {
         "accuracy": float(accuracy_score(y_true, y_pred)),
         "precision": float(precision_score(y_true, y_pred, zero_division=0)),
@@ -48,15 +44,6 @@ def evaluate_classification(y_true, y_pred, y_score=None) -> dict[str, float]:
 
 
 def evaluate_clustering(X, cluster_labels, y_true=None) -> dict[str, float]:
-    """Đánh giá định lượng kết quả phân cụm (nội tại + đối chiếu nhãn thực tế).
-
-    Với các thuật toán có điểm nhiễu (nhãn `-1`, ví dụ DBSCAN):
-    - `silhouette` và `davies_bouldin` được tính trên các cụm lõi (loại bỏ điểm nhiễu `-1`)
-      nếu có >= 2 cụm lõi; đồng thời ghi nhận thêm `silhouette_all` và `davies_bouldin_all`
-      trên toàn bộ tập điểm để đối chiếu đầy đủ.
-    - Các độ đo đối chiếu nhãn thực tế (`ari`, `nmi`, `homogeneity`, `completeness`,
-      `v_measure`, `purity`) được tính trên toàn bộ mẫu.
-    """
     X_arr = np.asarray(X)
     labels = np.asarray(cluster_labels)
     n_total = len(labels)
@@ -103,7 +90,6 @@ def evaluate_clustering(X, cluster_labels, y_true=None) -> dict[str, float]:
 
 
 def evaluate_regression(y_true, y_pred) -> dict[str, float]:
-    """Đánh giá mô hình hồi quy cho Mục 2.4(c)."""
     mse = float(mean_squared_error(y_true, y_pred))
     return {
         "mae": float(mean_absolute_error(y_true, y_pred)),

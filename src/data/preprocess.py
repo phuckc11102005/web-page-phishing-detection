@@ -1,7 +1,3 @@
-"""Module tiền xử lý dữ liệu (Mục 2.1): đọc dữ liệu, thống kê sơ bộ, làm sạch,
-chia mẫu phân tầng dùng chung (4:1, 7:3, 6:4) và chuẩn hóa không rò rỉ dữ liệu.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -13,10 +9,6 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import MinMaxScaler, RobustScaler, StandardScaler
 
-# ---------------------------------------------------------------------------
-# Phân nhóm 87 đặc trưng theo tài liệu gốc (Hannousse & Yahiouche, 2021)
-# và Rule 01 (URL: 56, HTML/Content: 24, External: 7)
-# ---------------------------------------------------------------------------
 URL_FEATURES: tuple[str, ...] = (
     "length_url",
     "length_hostname",
@@ -128,7 +120,6 @@ SPLIT_RATIO_LABELS: dict[str, str] = {
 
 @dataclass
 class DatasetSplit:
-    """Chứa một phép chia train/validation phân tầng và dữ liệu đã chuẩn hóa không rò rỉ."""
 
     split_name: str
     test_size: float
@@ -148,7 +139,6 @@ class DatasetSplit:
 
 @dataclass
 class PreprocessArtifacts:
-    """Tổng hợp toàn bộ kết quả của giai đoạn Tiền xử lý dữ liệu (Mục 2.1)."""
 
     raw_df: pd.DataFrame
     cleaned_df: pd.DataFrame
@@ -167,7 +157,6 @@ class PreprocessArtifacts:
 
 
 def get_feature_group(column_name: str) -> str:
-    """Trả về tên nhóm đặc trưng ('URL', 'HTML', 'External' hoặc 'Other')."""
     for group_name, cols in FEATURE_GROUPS.items():
         if column_name in cols:
             return group_name
@@ -175,7 +164,6 @@ def get_feature_group(column_name: str) -> str:
 
 
 def get_active_feature_groups(feature_columns: list[str] | pd.Index) -> dict[str, list[str]]:
-    """Phân loại danh sách cột đặc trưng hiện hành theo 3 nhóm URL / HTML / External."""
     col_set = set(feature_columns)
     return {
         group_name: [col for col in cols if col in col_set]
@@ -184,7 +172,6 @@ def get_active_feature_groups(feature_columns: list[str] | pd.Index) -> dict[str
 
 
 def load_raw_dataset(csv_path: Path) -> pd.DataFrame:
-    """Đọc bộ dữ liệu gốc Web Page Phishing Detection từ data/raw/."""
     if not csv_path.exists():
         raise FileNotFoundError(
             f"Không tìm thấy dữ liệu tại {csv_path}. "
@@ -194,7 +181,6 @@ def load_raw_dataset(csv_path: Path) -> pd.DataFrame:
 
 
 def build_scaler(scaler_name: str = "standard") -> StandardScaler | MinMaxScaler | RobustScaler:
-    """Khởi tạo bộ chuẩn hóa thang đo (chỉ fit trên tập train để tránh rò rỉ dữ liệu)."""
     scalers = {
         "standard": StandardScaler,
         "minmax": MinMaxScaler,
@@ -210,7 +196,6 @@ def summarize_structure(
     id_col: str = "url",
     target_col: str = "status",
 ) -> dict[str, Any]:
-    """Thống kê sơ bộ cấu trúc bộ dữ liệu gốc (số bản ghi, 89 cột theo 3 nhóm, kiểu dữ liệu, nhãn)."""
     feature_cols = [c for c in df.columns if c not in (id_col, target_col)]
     grouped = get_active_feature_groups(feature_cols)
     mapped_cols = {c for cols in grouped.values() for c in cols}
@@ -243,7 +228,6 @@ def inspect_data_quality(
     id_col: str = "url",
     target_col: str = "status",
 ) -> dict[str, Any]:
-    """Kiểm tra lỗi dữ liệu: NaN, trùng lặp (full/URL/feature), cột phương sai 0, giá trị âm."""
     feature_cols = [c for c in df.columns if c not in (id_col, target_col)]
     X_raw = df[feature_cols]
 
@@ -303,7 +287,6 @@ def analyze_external_special_values(
     df: pd.DataFrame,
     target_col: str = "status",
 ) -> pd.DataFrame:
-    """Phân tích chi tiết 7 đặc trưng nhóm External, tập trung vào giá trị đặc biệt (-1 / <0)."""
     records: list[dict[str, Any]] = []
     n_total = len(df)
     legit_mask = df[target_col] == "legitimate"
@@ -352,7 +335,6 @@ def analyze_external_special_values(
 
 
 def compute_descriptive_stats(X: pd.DataFrame) -> pd.DataFrame:
-    """Tính bảng thống kê mô tả đầy đủ (mean, std, min, quartiles, max, skewness)."""
     records: list[dict[str, Any]] = []
     for col in X.columns:
         s = X[col]
@@ -382,7 +364,6 @@ def clean_and_separate(
     df: pd.DataFrame,
     cfg: dict[str, Any],
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, dict[str, Any]]:
-    """Làm sạch dữ liệu, tách cột định danh `url`, mã hóa `status` và loại cột phương sai 0."""
     id_col = cfg["dataset"]["id_column"]
     target_col = cfg["dataset"]["target_column"]
     label_mapping: dict[str, int] = cfg["dataset"]["label_mapping"]
@@ -394,27 +375,22 @@ def clean_and_separate(
     cleaned = df.copy()
     n_before = len(cleaned)
 
-    # 1. Loại bỏ bản ghi thiếu nhãn (nếu có)
     n_missing_target = int(cleaned[target_col].isna().sum())
     if n_missing_target > 0:
         cleaned = cleaned.dropna(subset=[target_col])
 
-    # 2. Loại bỏ bản ghi trùng lặp hoàn toàn
     n_full_dup_dropped = int(cleaned.duplicated().sum())
     if n_full_dup_dropped > 0:
         cleaned = cleaned.drop_duplicates(keep="first")
 
-    # 3. Loại bỏ bản ghi trùng lặp theo `url` (giữ bản ghi đầu tiên) để tránh rò rỉ URL giữa train/val
     n_url_dup_dropped = int(cleaned[id_col].duplicated().sum())
     if n_url_dup_dropped > 0:
         cleaned = cleaned.drop_duplicates(subset=[id_col], keep="first")
 
     cleaned = cleaned.reset_index(drop=True)
 
-    # 4. Tách riêng cột định danh `url` khỏi ma trận đặc trưng X
     urls = cleaned[id_col].astype(str).copy()
 
-    # 5. Mã hóa nhãn `status` (legitimate=0, phishing=1)
     y_mapped = cleaned[target_col].map(label_mapping)
     if y_mapped.isna().any():
         unknown = sorted(cleaned.loc[y_mapped.isna(), target_col].unique().tolist())
@@ -422,20 +398,17 @@ def clean_and_separate(
     y = y_mapped.astype(int)
     y.name = target_col
 
-    # 6. Tách ma trận đặc trưng X và đảm bảo toàn bộ là kiểu số
     X = cleaned.drop(columns=[id_col, target_col]).copy()
     non_numeric = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c])]
     if non_numeric:
         raise ValueError(f"Phát hiện cột đặc trưng không phải dạng số: {non_numeric}")
 
-    # 7. Loại bỏ các cột phương sai bằng 0 (constant features) theo cấu hình
     dropped_zero_var_cols: list[str] = []
     if drop_zero_var:
         dropped_zero_var_cols = [c for c in X.columns if X[c].nunique(dropna=False) <= 1]
         if dropped_zero_var_cols:
             X = X.drop(columns=dropped_zero_var_cols)
 
-    # Cập nhật cleaned_df đồng bộ với X, urls, y
     cleaned_out = pd.concat([urls.rename(id_col), X, y.rename(target_col)], axis=1)
 
     active_groups = get_active_feature_groups(X.columns)
@@ -466,7 +439,6 @@ def create_stratified_split(
     scaler_name: str = "standard",
     split_name: str = "split_4_1",
 ) -> DatasetSplit:
-    """Chia dữ liệu phân tầng (stratify=y) và chuẩn hóa CHỈ fit trên tập train (Zero Leakage)."""
     if urls is not None:
         X_train_raw, X_val_raw, y_train, y_val, url_train, url_val = train_test_split(
             X,
@@ -486,7 +458,6 @@ def create_stratified_split(
         )
         url_train, url_val = None, None
 
-    # Tuyệt đối chỉ fit scaler trên tập train
     scaler = build_scaler(scaler_name)
     X_train_arr = scaler.fit_transform(X_train_raw)
     X_val_arr = scaler.transform(X_val_raw)
@@ -518,7 +489,6 @@ def create_all_splits(
     urls: pd.Series | None,
     cfg: dict[str, Any],
 ) -> dict[str, DatasetSplit]:
-    """Tạo đầy đủ 03 phép chia phân tầng dùng chung cho cả nhóm (4:1, 7:3, 6:4)."""
     random_state = int(cfg["project"]["random_seed"])
     scaler_name = str(cfg["preprocessing"]["scaler"])
     ratios: dict[str, float] = cfg["splits"]["ratios"]
@@ -538,7 +508,6 @@ def create_all_splits(
 
 
 def summarize_splits(splits: dict[str, DatasetSplit]) -> pd.DataFrame:
-    """Tạo bảng tóm tắt số mẫu và tỷ lệ cân bằng lớp của 3 kịch bản chia phân tầng."""
     rows: list[dict[str, Any]] = []
     for name, sp in splits.items():
         n_train = len(sp.y_train)
@@ -568,11 +537,6 @@ def summarize_splits(splits: dict[str, DatasetSplit]) -> pd.DataFrame:
 
 
 def compute_stats_after_scaling(split: DatasetSplit) -> pd.DataFrame:
-    """Tính thống kê sau chuẩn hóa trên tập train và validation của một phép chia.
-
-    Giúp đối chứng trực quan: tập train có mean≈0, std≈1, trong khi tập validation
-    được transform bằng tham số của train (không fit lại) nên giá trị mean/std lệch nhẹ quanh 0 và 1.
-    """
     train_stats = compute_descriptive_stats(split.X_train_scaled).add_prefix("train_")
     train_stats = train_stats.rename(
         columns={
@@ -603,7 +567,6 @@ def compute_stats_after_scaling(split: DatasetSplit) -> pd.DataFrame:
 
 
 def compute_target_correlations(X: pd.DataFrame, y: pd.Series) -> pd.DataFrame:
-    """Tính tương quan Pearson giữa từng đặc trưng với nhãn đích `status` (phishing=1)."""
     corr_series = X.corrwith(y).dropna()
     corr_df = pd.DataFrame(
         {
@@ -620,7 +583,6 @@ def compute_target_correlations(X: pd.DataFrame, y: pd.Series) -> pd.DataFrame:
 
 
 def _df_to_markdown(df: pd.DataFrame) -> str:
-    """Chuyển DataFrame sang bảng Markdown sạch mà không phụ thuộc gói `tabulate`."""
     headers = [str(col) for col in df.columns]
     lines = [
         "| " + " | ".join(headers) + " |",
@@ -636,7 +598,6 @@ def export_preprocessing_tables(
     artifacts: PreprocessArtifacts,
     tables_dir: Path,
 ) -> list[Path]:
-    """Xuất toàn bộ bảng thống kê Mục 2.1 ra CSV và Markdown vào `outputs/tables/`."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     saved_paths: list[Path] = []
 
@@ -677,7 +638,6 @@ def export_preprocessing_tables(
         df_out.to_csv(csv_path, index=False, encoding="utf-8-sig")
         saved_paths.append(csv_path)
 
-    # Xuất thêm bản tóm tắt Markdown để chèn trực tiếp vào Báo cáo Chương 3
     md_path = tables_dir / "table_2_1_preprocessing_summary.md"
     top15_corr = artifacts.correlations_df.head(15)
     md_content = (
@@ -698,7 +658,6 @@ def export_preprocessing_tables(
 
 
 def prepare_preprocessed_data(cfg: dict[str, Any], repo_root: Path) -> PreprocessArtifacts:
-    """Hàm dùng chung cho toàn bộ nhóm: tải, làm sạch, mã hóa và tạo 3 tập chia phân tầng."""
     raw_csv = repo_root / cfg["dataset"]["raw_path"]
     id_col = cfg["dataset"]["id_column"]
     target_col = cfg["dataset"]["target_column"]
@@ -715,7 +674,6 @@ def prepare_preprocessed_data(cfg: dict[str, Any], repo_root: Path) -> Preproces
     splits = create_all_splits(X, y, urls, cfg)
     splits_summary_df = summarize_splits(splits)
 
-    # Dùng phép chia chuẩn 4:1 (hoặc phép chia đầu tiên) để minh họa thống kê sau StandardScaler
     primary_split_name = "split_4_1" if "split_4_1" in splits else next(iter(splits))
     stats_after_df = compute_stats_after_scaling(splits[primary_split_name])
 
@@ -742,7 +700,6 @@ def run_preprocessing_stage(
     repo_root: Path,
     save_outputs: bool = True,
 ) -> PreprocessArtifacts:
-    """Chạy trọn vẹn Giai đoạn 2.1 (Tiền xử lý): xuất bảng, hình ảnh (dpi=300) và dữ liệu trung gian."""
     from src.visualization.plots import (
         plot_class_distribution,
         plot_external_special_values,

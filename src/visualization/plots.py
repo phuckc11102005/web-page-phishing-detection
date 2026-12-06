@@ -1,5 +1,3 @@
-"""Module trực quan hóa dữ liệu & kết quả thực nghiệm (xuất hình chuẩn dpi=300 cho báo cáo)."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,7 +12,6 @@ import pandas as pd
 
 DEFAULT_DPI = 300
 
-# Bảng màu nhất quán toàn dự án (Rule 03: xanh dương cho legitimate, đỏ/cam cho phishing)
 COLOR_LEGITIMATE = "#2563EB"
 COLOR_PHISHING = "#DC2626"
 COLOR_NEUTRAL = "#64748B"
@@ -28,7 +25,6 @@ GROUP_COLORS: dict[str, str] = {
 
 
 def _configure_style() -> None:
-    """Thiết lập phong cách biểu đồ học thuật rõ nét, hỗ trợ hiển thị tiếng Việt Unicode."""
     plt.rcParams.update(
         {
             "font.family": "sans-serif",
@@ -47,7 +43,6 @@ def _configure_style() -> None:
 
 
 def save_figure(fig: plt.Figure, out_path: Path, dpi: int = DEFAULT_DPI) -> None:
-    """Lưu hình ảnh chất lượng cao vào outputs/figures/."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
@@ -59,11 +54,9 @@ def plot_class_distribution(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ phân phối lớp `status` tổng thể và đối chiếu phân tầng trên 3 tỷ lệ 4:1, 7:3, 6:4."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(13, 5.2), gridspec_kw={"width_ratios": [1, 1.45]})
 
-    # Biểu đồ trái: Phân phối tổng thể
     ax0 = axes[0]
     counts = [int((y == 0).sum()), int((y == 1).sum())]
     total = sum(counts)
@@ -86,7 +79,6 @@ def plot_class_distribution(
     ax0.set_ylim(0, max(counts) * 1.18)
     ax0.grid(axis="x", visible=False)
 
-    # Biểu đồ phải: Đối chiếu phân tầng trên 3 tỷ lệ 4:1, 7:3, 6:4
     ax1 = axes[1]
     x_pos = np.arange(len(splits_summary_df))
     bar_w = 0.34
@@ -177,7 +169,6 @@ def plot_top_correlated_features(
     top_n: int = 20,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ biểu đồ thanh ngang Top N đặc trưng có tương quan Pearson mạnh nhất với `status`."""
     _configure_style()
     top_df = correlations_df.head(top_n).iloc[::-1].copy()
 
@@ -212,7 +203,6 @@ def plot_top_correlated_features(
     )
     ax.grid(axis="y", visible=False)
 
-    # Chú giải màu
     from matplotlib.patches import Patch
 
     legend_handles = [
@@ -230,7 +220,6 @@ def plot_external_special_values(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ tỷ lệ xuất hiện giá trị âm (-1 / <0) trong các đặc trưng nhóm External theo từng lớp."""
     _configure_style()
     neg_df = external_special_df[external_special_df["n_negative"] > 0].copy()
     if neg_df.empty:
@@ -301,7 +290,6 @@ def plot_scaling_comparison(
     sample_features: list[str] | None = None,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """So sánh thang đo trước và sau StandardScaler (fit trên tập train) cho các đặc trưng tiêu biểu."""
     _configure_style()
     default_features = ["length_url", "nb_hyperlinks", "domain_age", "domain_registration_length", "page_rank"]
     features = [f for f in (sample_features or default_features) if f in X_train_raw.columns]
@@ -310,7 +298,6 @@ def plot_scaling_comparison(
 
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.2))
 
-    # Trước chuẩn hóa (thang đo gốc chênh lệch rất lớn)
     ax0 = axes[0]
     raw_data = [X_train_raw[col].values for col in features]
     bp0 = ax0.boxplot(raw_data, tick_labels=features, patch_artist=True, showfliers=False)
@@ -321,7 +308,6 @@ def plot_scaling_comparison(
     ax0.set_ylabel("Giá trị đặc trưng (ẩn điểm ngoại lai cực trị)", fontsize=10)
     ax0.tick_params(axis="x", rotation=22)
 
-    # Sau StandardScaler (mean=0, std=1 trên tập train)
     ax1 = axes[1]
     scaled_data = [X_train_scaled[col].values for col in features]
     bp1 = ax1.boxplot(scaled_data, tick_labels=features, patch_artist=True, showfliers=False)
@@ -345,7 +331,6 @@ def plot_scaling_comparison(
 
 
 def _robust_limits(arr: np.ndarray, low_q: float = 0.01, high_q: float = 0.99, pad: float = 0.08) -> tuple[float, float]:
-    """Tính khung nhìn P1–P99 để điểm ngoại lai cực trị không nén phần lớn phân bố."""
     lo, hi = np.quantile(arr, [low_q, high_q])
     span = max(hi - lo, 1e-6)
     return float(lo - span * pad), float(hi + span * pad)
@@ -359,7 +344,6 @@ def plot_pca_explained_variance(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ Scree Plot và đường cong Phương sai giải thích tích lũy của PCA (Mục 2.2)."""
     _configure_style()
     evr = pca_full.explained_variance_ratio_ * 100.0
     cum_evr = np.cumsum(evr)
@@ -368,7 +352,6 @@ def plot_pca_explained_variance(
 
     fig, axes = plt.subplots(1, 2, figsize=(14, 5.4))
 
-    # Trái: Scree Plot cho 25 thành phần chính đầu tiên
     ax0 = axes[0]
     n_show = min(25, n_total)
     bar_colors = [COLOR_PHISHING if i < 6 else COLOR_LEGITIMATE for i in range(n_show)]
@@ -409,12 +392,10 @@ def plot_pca_explained_variance(
         frameon=True,
     )
 
-    # Phải: Đường cong phương sai tích lũy & các mốc 1/3 chiều, 90%, 95%
     ax1 = axes[1]
     ax1.plot(dims, cum_evr, color=COLOR_LEGITIMATE, linewidth=2.2, label="Phương sai giải thích tích lũy (%)")
     ax1.fill_between(dims, cum_evr, color="#BFDBFE", alpha=0.32)
 
-    # Mốc 1/3 chiều
     evr_one_third = cum_evr[k_one_third - 1]
     ax1.axvline(k_one_third, color="#D97706", linestyle="--", linewidth=1.3)
     ax1.scatter([k_one_third], [evr_one_third], color="#D97706", s=55, zorder=5)
@@ -429,7 +410,6 @@ def plot_pca_explained_variance(
         bbox={"boxstyle": "round,pad=0.25", "facecolor": "#FEF3C7", "edgecolor": "#D97706", "alpha": 0.92},
     )
 
-    # Mốc 90% phương sai
     evr_90 = cum_evr[k_90 - 1]
     ax1.axhline(90.0, color=COLOR_PHISHING, linestyle=":", linewidth=1.2)
     ax1.axvline(k_90, color=COLOR_PHISHING, linestyle="--", linewidth=1.3)
@@ -445,7 +425,6 @@ def plot_pca_explained_variance(
         bbox={"boxstyle": "round,pad=0.25", "facecolor": "#FEE2E2", "edgecolor": COLOR_PHISHING, "alpha": 0.92},
     )
 
-    # Mốc 95% phương sai
     evr_95 = cum_evr[k_95 - 1]
     ax1.axhline(95.0, color="#059669", linestyle=":", linewidth=1.1)
     ax1.axvline(k_95, color="#059669", linestyle="--", linewidth=1.2)
@@ -484,7 +463,6 @@ def plot_pca_pairplot(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ lưới phân tán theo từng cặp cho 6 thành phần chính đầu tiên (PC1–PC6) theo nhãn status."""
     _configure_style()
     cols = list(Z_pca.columns)
     n_comp = len(cols)
@@ -583,7 +561,6 @@ def plot_dimred_2d_comparison(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """So sánh trực quan không gian 2D giữa PCA, Factor Analysis và t-SNE theo nhãn status."""
     _configure_style()
     fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.4))
 
@@ -669,7 +646,6 @@ def plot_group1_confusion_matrices(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ 03 ma trận nhầm lẫn (Confusion Matrix) cho Nhóm 1 trên tập Validation (4:1)."""
     _configure_style()
     n_models = len(eval_results)
     fig, axes = plt.subplots(1, n_models, figsize=(5.2 * n_models, 4.9))
@@ -728,7 +704,6 @@ def plot_group1_roc_curves(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ đường cong ROC & diện tích AUC so sánh các cấu hình Nhóm 1 trên tập Validation (4:1)."""
     _configure_style()
     fig, ax = plt.subplots(figsize=(8.8, 6.4))
 
@@ -770,11 +745,9 @@ def plot_group1_overfitting_regularization(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ đối chứng Overfitting & Hiệu chỉnh Regularization cho Decision Tree và GaussianNB."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(14.5, 5.4))
 
-    # Trái: Decision Tree Train vs Val F1 theo max_depth
     ax0 = axes[0]
     x_idx = np.arange(len(dt_depth_df))
     x_labels = [s.replace("None (Unpruned)", "None") for s in dt_depth_df["max_depth_setting"].tolist()]
@@ -785,7 +758,6 @@ def plot_group1_overfitting_regularization(
     ax0.plot(x_idx, va_f1, marker="s", color=COLOR_PHISHING, linewidth=2.1, label="Validation F1-score")
     ax0.fill_between(x_idx, va_f1, tr_f1, color="#FCA5A5", alpha=0.22, label="Khoảng cách Overfit (Train − Val)")
 
-    # Đánh dấu mô hình Pruned (depth=10, leaf=5, ccp=0.001) tại vị trí max_depth=10
     if "10" in x_labels:
         pos10 = x_labels.index("10")
         pruned_val_f1 = float(dt_pruned_row["val_f1"])
@@ -810,7 +782,6 @@ def plot_group1_overfitting_regularization(
     ax0.set_title("Decision Tree: Chẩn đoán Overfitting & Cắt tỉa (Pruning)", fontsize=11.5, fontweight="bold", pad=10)
     ax0.legend(loc="lower right", fontsize=8.4, frameon=True)
 
-    # Phải: GaussianNB tinh chỉnh var_smoothing
     ax1 = axes[1]
     vs_vals = gnb_smoothing_df["var_smoothing"].values
     ax1.plot(vs_vals, gnb_smoothing_df["train_f1"].values, marker="o", color=COLOR_LEGITIMATE, linewidth=2.0, label="Train F1-score")
@@ -852,7 +823,6 @@ def plot_group1_feature_importance(
     top_n: int = 15,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ Top N đặc trưng quan trọng nhất (Gini Importance) của Decision Tree đã cắt tỉa."""
     _configure_style()
     top_df = fi_df.head(top_n).iloc[::-1].copy()
 
@@ -896,17 +866,12 @@ def plot_group1_feature_importance(
     save_figure(fig, out_path, dpi=dpi)
 
 
-# ---------------------------------------------------------------------------
-# Biểu đồ Mục 2.3 – Phân cụm không giám sát (K-Means & DBSCAN)
-# ---------------------------------------------------------------------------
-
 def plot_kmeans_elbow_silhouette(
     kmeans_sweep_df: pd.DataFrame,
     selected_k: int,
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ 3 biểu đồ định lượng chọn k cho K-Means: Elbow (Inertia), Silhouette và ARI/NMI/Purity."""
     _configure_style()
     fig, axes = plt.subplots(1, 3, figsize=(16.5, 5.3))
 
@@ -917,7 +882,6 @@ def plot_kmeans_elbow_silhouette(
         "PCA_Compact": ("#DC2626", "D", "-", 2.3),
     }
 
-    # Panel 1: Đường cong Elbow (Inertia chuẩn hóa về k=2 để so sánh cùng thang giữa các số chiều)
     ax0 = axes[0]
     for skey, (color, marker, ls, lw) in space_styles.items():
         sub = kmeans_sweep_df[kmeans_sweep_df["space_key"] == skey].sort_values("k")
@@ -949,7 +913,6 @@ def plot_kmeans_elbow_silhouette(
     ax0.set_title("Phương pháp Elbow (Inertia theo k)", fontsize=11.5, fontweight="bold", pad=10)
     ax0.legend(loc="lower left", fontsize=8.0, frameon=True)
 
-    # Panel 2: Silhouette Score theo k trên 4 không gian đặc trưng
     ax1 = axes[1]
     for skey, (color, marker, ls, lw) in space_styles.items():
         sub = kmeans_sweep_df[kmeans_sweep_df["space_key"] == skey].sort_values("k")
@@ -987,7 +950,6 @@ def plot_kmeans_elbow_silhouette(
     ax1.set_title("Độ đo nội tại Silhouette (Gốc vs. PCA)", fontsize=11.5, fontweight="bold", pad=10)
     ax1.legend(loc="upper right", fontsize=8.0, frameon=True)
 
-    # Panel 3: Đối chiếu nhãn thực tế (ARI, NMI, Purity) giữa Full Scaled vs. PCA gọn
     ax2 = axes[2]
     full_sub = kmeans_sweep_df[kmeans_sweep_df["space_key"] == "Full_Scaled"].sort_values("k")
     if not pca_sub.empty:
@@ -1038,13 +1000,11 @@ def plot_dbscan_kdistance(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ biểu đồ k-distance chọn `eps` trên PCA và minh chứng lời nguyền số chiều trên 81D."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(14.5, 5.4))
 
     colors = ["#2563EB", "#059669", "#DC2626", "#7C3AED"]
 
-    # Panel trái: k-distance trên không gian PCA gọn
     ax0 = axes[0]
     for idx, (k_val, dists) in enumerate(sorted(kdist_pca_curves.items())):
         n_pts = len(dists)
@@ -1085,7 +1045,6 @@ def plot_dbscan_kdistance(
     ax0.set_title(f"Biểu đồ k-distance trên PCA {pca_dim}D (Chọn eps cho DBSCAN)", fontsize=11.5, fontweight="bold", pad=10)
     ax0.legend(loc="upper left", fontsize=8.8, frameon=True)
 
-    # Panel phải: Đối chứng lời nguyền số chiều (PCA gọn vs. không gian gốc 81D)
     ax1 = axes[1]
     for idx, (k_val, dists) in enumerate(sorted(kdist_full_curves.items())):
         pct_axis = np.linspace(0.0, 100.0, len(dists))
@@ -1138,7 +1097,6 @@ def plot_clustering_2d_color_shape(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ phân tán 2D (PCA 2D & t-SNE 2D) phân biệt đồng thời MÀU SẮC (cụm) và HÌNH DẠNG (nhãn thực tế)."""
     _configure_style()
     from matplotlib.lines import Line2D
 
@@ -1158,7 +1116,6 @@ def plot_clustering_2d_color_shape(
         if cid == -1:
             cluster_colors[cid] = "#DC2626"
         else:
-            # Nếu là K-Means có cụm nhỏ mang >95% phishing thì ưu tiên màu đỏ nổi bật
             phish_rate = float(full_y[full_c == cid].mean()) if (full_c == cid).any() else 0.0
             if -1 not in unique_clusters and phish_rate >= 0.95 and "#DC2626" not in cluster_colors.values():
                 cluster_colors[cid] = "#DC2626"
@@ -1166,7 +1123,6 @@ def plot_clustering_2d_color_shape(
                 cluster_colors[cid] = base_palette[color_idx % len(base_palette)]
                 color_idx += 1
 
-    # Quy ước hình dạng điểm (marker shape) cho nhãn thực tế
     marker_specs = [
         (0, "o", "Legitimate (0) – Hình tròn (○)"),
         (1, "^", "Phishing (1) – Hình tam giác (△)"),
@@ -1195,7 +1151,6 @@ def plot_clustering_2d_color_shape(
         x_vals = Z_df.iloc[:, 0].values
         y_vals = Z_df.iloc[:, 1].values
 
-        # Vẽ theo thứ tự: cụm lớn trước, cụm nhỏ & điểm nhiễu (-1) vẽ sau (zorder cao) để không bị che khuất
         draw_order = sorted(
             unique_clusters,
             key=lambda c: (c == -1, -int((full_c == c).sum())),
@@ -1233,7 +1188,6 @@ def plot_clustering_2d_color_shape(
         ax.set_xlabel(xlabel, fontsize=10.2)
         ax.set_ylabel(ylabel, fontsize=10.2)
 
-    # Chú giải kép rõ ràng: (1) Màu sắc = Cụm, (2) Hình dạng = Nhãn thực tế
     cluster_handles = []
     for cid in unique_clusters:
         n_full = int((full_c == cid).sum())
@@ -1311,11 +1265,9 @@ def plot_cluster_composition_and_noise(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ tỷ lệ Legitimate/Phishing trong từng cụm và hồ sơ đặc trưng URL nhiễu DBSCAN (-1)."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(16.0, 6.2), gridspec_kw={"width_ratios": [1.15, 1.0]})
 
-    # Panel trái: 100% stacked bar phân bố Legitimate vs. Phishing cho K-Means (PCA k=3) và DBSCAN (PCA)
     ax0 = axes[0]
     km_label = f"K-Means (k={selected_k})"
     db_label = f"DBSCAN (eps={selected_eps}, ms={selected_min_samples})"
@@ -1355,7 +1307,6 @@ def plot_cluster_composition_and_noise(
         if ph >= 14.0:
             ax0.text(lg + ph / 2.0, idx, f"{ph:.1f}%", ha="center", va="center", color="white", fontsize=8.8, fontweight="bold")
 
-    # Đường phân tách giữa khối K-Means và khối DBSCAN
     n_db = len(db_df)
     if 0 < n_db < len(rows_plot):
         ax0.axhline(n_db - 0.5, color="#0F172A", linestyle="--", linewidth=1.2)
@@ -1368,7 +1319,6 @@ def plot_cluster_composition_and_noise(
     ax0.grid(axis="y", visible=False)
     ax0.legend(loc="lower center", bbox_to_anchor=(0.5, -0.18), ncol=2, fontsize=9.5, frameon=True)
 
-    # Panel phải: Top 10 đặc trưng làm nổi bật URL nhiễu/ngoại lai DBSCAN (cluster == -1)
     ax1 = axes[1]
     top_noise = noise_profile_df.head(10).iloc[::-1].copy()
     bar_colors = [GROUP_COLORS.get(g, COLOR_NEUTRAL) for g in top_noise["group"]]
@@ -1417,16 +1367,11 @@ def plot_cluster_composition_and_noise(
     save_figure(fig, out_path, dpi=dpi)
 
 
-# ---------------------------------------------------------------------------
-# Biểu đồ Mục 2.4(a, b) – Phân loại Nhóm 2: Logistic Regression (Thành viên 2)
-# ---------------------------------------------------------------------------
-
 def plot_group2_logreg_confusion_matrices(
     eval_results: list,
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ 04 ma trận nhầm lẫn của Logistic Regression (Full L2, Full L1 Sparse, PCA 90%, URL-Only)."""
     _configure_style()
     n_models = len(eval_results)
     fig, axes = plt.subplots(1, n_models, figsize=(4.3 * n_models, 4.7))
@@ -1490,7 +1435,6 @@ def plot_group2_logreg_roc_pr_prob(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ 3 biểu đồ: Đường cong ROC-AUC, Đường cong Precision-Recall và Phân phối xác suất P(y=1|x)."""
     _configure_style()
     fig, axes = plt.subplots(1, 3, figsize=(17.2, 5.4))
 
@@ -1502,7 +1446,6 @@ def plot_group2_logreg_roc_pr_prob(
         ("#7C3AED", "-", 1.9),
     ]
 
-    # Panel 1: ROC Curve & AUC
     ax0 = axes[0]
     for idx, (label, fpr, tpr, auc_val) in enumerate(roc_data):
         color, ls, lw = palette[idx % len(palette)]
@@ -1515,7 +1458,6 @@ def plot_group2_logreg_roc_pr_prob(
     ax0.set_title("Đường cong ROC & Diện tích AUC", fontsize=11.5, fontweight="bold", pad=10)
     ax0.legend(loc="lower right", fontsize=8.0, frameon=True)
 
-    # Panel 2: Precision-Recall Curve & Average Precision
     ax1 = axes[1]
     for idx, (label, rec, prec, ap_val) in enumerate(pr_data):
         color, ls, lw = palette[idx % len(palette)]
@@ -1529,7 +1471,6 @@ def plot_group2_logreg_roc_pr_prob(
     ax1.set_title("Đường cong Precision – Recall (PR-AUC)", fontsize=11.5, fontweight="bold", pad=10)
     ax1.legend(loc="lower left", fontsize=8.0, frameon=True)
 
-    # Panel 3: Phân phối xác suất dự đoán P(y=1 | x) cho Full 81D L2 Tuned
     ax2 = axes[2]
     bins = np.linspace(0.0, 1.0, 31)
     prob_legit = y_prob_primary[y_true == 0]
@@ -1591,14 +1532,12 @@ def plot_group2_logreg_regularization(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ đối chứng Regularization L2 vs. L1 theo hệ số C: Train/Val F1 và độ thưa đặc trưng L1."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(14.8, 5.4))
 
     l2_df = reg_sweep_df[reg_sweep_df["penalty"] == "L2"].sort_values("C")
     l1_df = reg_sweep_df[reg_sweep_df["penalty"] == "L1"].sort_values("C")
 
-    # Panel trái: Train vs. Val F1 theo C (thang log)
     ax0 = axes[0]
     ax0.plot(l2_df["C"], l2_df["train_f1"], color=COLOR_LEGITIMATE, marker="o", linestyle="--", linewidth=1.8, label="L2 – Train F1")
     ax0.plot(l2_df["C"], l2_df["val_f1"], color=COLOR_LEGITIMATE, marker="o", linestyle="-", linewidth=2.3, label="L2 – Val F1")
@@ -1625,7 +1564,6 @@ def plot_group2_logreg_regularization(
     ax0.set_title("Chẩn đoán Underfit / Overfit theo C (L2 vs. L1)", fontsize=11.5, fontweight="bold", pad=10)
     ax0.legend(loc="lower right", fontsize=8.6, frameon=True, ncol=2)
 
-    # Panel phải: Khả năng chọn lọc đặc trưng thưa (Sparsity) của L1 vs. L2 và Val ROC-AUC
     ax1 = axes[1]
     c_vals = l1_df["C"].values
     x_pos = np.arange(len(c_vals))
@@ -1683,7 +1621,6 @@ def plot_group2_logreg_regularization(
     ax1.grid(axis="x", visible=False)
     ax1.set_title("Khả năng tạo mô hình thưa (Sparsity) của L1 vs. L2", fontsize=11.5, fontweight="bold", pad=10)
 
-    # Gộp legend 2 trục gọn gàng
     h1, l1_lbl = ax1.get_legend_handles_labels()
     h2, l2_lbl = ax1_twin.get_legend_handles_labels()
     ax1.legend(h1 + h2, l1_lbl + l2_lbl, loc="lower right", fontsize=8.2, frameon=True)
@@ -1704,7 +1641,6 @@ def plot_group2_logreg_coefficients(
     top_n_each: int = 12,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ Top hệ số trọng số w_j dương nhất (Phishing) và âm nhất (Legitimate) của Logistic Regression."""
     _configure_style()
     top_pos = coefficients_df.sort_values("coef_l2", ascending=False).head(top_n_each)
     top_neg = coefficients_df.sort_values("coef_l2", ascending=True).head(top_n_each)
@@ -1765,11 +1701,9 @@ def plot_group2_logreg_length_sensitivity(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ độ ổn định theo khoảng `length_url` (Full 81D vs. URL-Only) và hồ sơ lỗi FP vs. FN."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(15.5, 5.5), gridspec_kw={"width_ratios": [1.25, 1.0]})
 
-    # Panel trái: So sánh F1 & FPR theo 5 khoảng độ dài URL (Full 81D vs. URL-Only 55D)
     ax0 = axes[0]
     full_df = length_sensitivity_df[length_sensitivity_df["model_space"].str.contains("Full")].reset_index(drop=True)
     url_df = length_sensitivity_df[length_sensitivity_df["model_space"].str.contains("URL-Only")].reset_index(drop=True)
@@ -1801,7 +1735,6 @@ def plot_group2_logreg_length_sensitivity(
     ax0.set_title("Độ ổn định theo khoảng độ dài URL: Full (81D) vs. URL-Only (55D)", fontsize=11.3, fontweight="bold", pad=10)
     ax0.legend(loc="lower right", fontsize=8.4, frameon=True, ncol=2)
 
-    # Panel phải: So sánh chỉ số đặc trưng giữa TP, TN, FP và FN (giải thích nguyên nhân lỗi)
     ax1 = axes[1]
     outcomes = error_profile_df["outcome"].tolist()
     short_names = [o.split(" ")[0] + "\n(" + str(int(c)) + ")" for o, c in zip(outcomes, error_profile_df["count"])]
@@ -1814,7 +1747,6 @@ def plot_group2_logreg_length_sensitivity(
     bar_w = 0.25
     for idx, (col, lbl, color) in enumerate(metrics_compare):
         vals = error_profile_df[col].values.astype(float)
-        # Chuẩn hóa về [0, 1] theo max của từng chỉ số để hiển thị trực quan cùng thang, ghi giá trị thực lên đầu cột
         scale = max(float(np.nanmax(vals)), 1e-6)
         bars = ax1.bar(
             x_o + (idx - 1) * bar_w,
@@ -1856,16 +1788,11 @@ def plot_group2_logreg_length_sensitivity(
     save_figure(fig, out_path, dpi=dpi)
 
 
-# ---------------------------------------------------------------------------
-# Biểu đồ Mục 2.4(a, b) – Phân loại Nhóm 3: SVM Kernel RBF & Linear (Thành viên 3)
-# ---------------------------------------------------------------------------
-
 def plot_group3_svm_confusion_matrices(
     eval_results: list,
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ 04 ma trận nhầm lẫn của SVM (Full RBF Tuned, Full Linear, PCA 90% RBF, URL-Only RBF)."""
     _configure_style()
     n_models = len(eval_results)
     fig, axes = plt.subplots(1, n_models, figsize=(4.35 * n_models, 4.8))
@@ -1936,7 +1863,6 @@ def plot_group3_svm_roc_pr_curves(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ song song Đường cong ROC-AUC và Đường cong Precision-Recall (tính từ `decision_function`)."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(14.6, 5.8))
 
@@ -1949,7 +1875,6 @@ def plot_group3_svm_roc_pr_curves(
         ("#7C3AED", "--", 2.0),
     ]
 
-    # Panel trái: ROC Curve
     ax0 = axes[0]
     for idx, (label, fpr, tpr, auc_val) in enumerate(roc_data):
         color, ls, lw = palette[idx % len(palette)]
@@ -1962,7 +1887,6 @@ def plot_group3_svm_roc_pr_curves(
     ax0.set_title("Đường cong ROC & Diện tích AUC (từ decision_function)", fontsize=11.6, fontweight="bold", pad=10)
     ax0.legend(loc="lower right", fontsize=8.3, frameon=True)
 
-    # Panel phải: Precision-Recall Curve
     ax1 = axes[1]
     for idx, (label, rec, prec, ap_val) in enumerate(pr_data):
         color, ls, lw = palette[idx % len(palette)]
@@ -1996,7 +1920,6 @@ def plot_group3_svm_decision_margin(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ phân phối giá trị hàm quyết định `decision_function(X)` tách theo 2 lớp thực tế để thấy rõ biên phân tách (margin)."""
     _configure_style()
     fig, axes = plt.subplots(1, 3, figsize=(17.6, 5.4))
 
@@ -2028,7 +1951,6 @@ def plot_group3_svm_decision_margin(
         s_phish = scores_clip[y_true == 1]
         bins = np.linspace(-bound, bound, 39)
 
-        # Vùng lề mềm (Soft-Margin Band): -1 <= f(x) <= +1
         ax.axvspan(-1.0, 1.0, color="#FEF3C7", alpha=0.55, zorder=0, label="Vùng biên mềm |f(x)| ≤ 1")
         ax.hist(
             s_legit,
@@ -2095,12 +2017,10 @@ def plot_group3_svm_c_gamma_regularization(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ Heatmap (Val F1 & Overfit Gap) và Line Chart (Train–Val F1 & %SV/Độ trễ) theo (C, gamma)."""
     _configure_style()
     fig, axes = plt.subplots(2, 2, figsize=(15.4, 10.6))
 
     c_vals = sorted(c_gamma_sweep_df["C"].unique().tolist())
-    # Giữ đúng thứ tự gamma tăng dần theo gamma_effective (0.01 -> scale -> 0.1)
     gamma_order = (
         c_gamma_sweep_df[["gamma_param", "gamma_effective"]]
         .drop_duplicates()
@@ -2121,7 +2041,6 @@ def plot_group3_svm_c_gamma_regularization(
     piv_gap = c_gamma_sweep_df.pivot(index="gamma_param", columns="C", values="overfit_gap_f1").reindex(index=gamma_order, columns=c_vals)
     piv_tr_f1 = c_gamma_sweep_df.pivot(index="gamma_param", columns="C", values="train_f1").reindex(index=gamma_order, columns=c_vals)
 
-    # Panel (0, 0): Heatmap Validation F1-score theo (gamma, C)
     ax00 = axes[0, 0]
     mat_val = piv_val_f1.values.astype(float)
     im0 = ax00.imshow(mat_val, cmap="YlGnBu", aspect="auto", vmin=max(float(np.nanmin(mat_val)) - 0.01, 0.85), vmax=min(float(np.nanmax(mat_val)) + 0.005, 1.0))
@@ -2156,7 +2075,6 @@ def plot_group3_svm_c_gamma_regularization(
     ax00.grid(False)
     fig.colorbar(im0, ax=ax00, fraction=0.046, pad=0.04, label="Validation F1")
 
-    # Panel (0, 1): Heatmap Overfit Gap (Train F1 − Val F1) theo (gamma, C)
     ax01 = axes[0, 1]
     mat_gap = piv_gap.values.astype(float)
     im1 = ax01.imshow(mat_gap, cmap="OrRd", aspect="auto", vmin=0.0, vmax=max(float(np.nanmax(mat_gap)), 0.08))
@@ -2187,7 +2105,6 @@ def plot_group3_svm_c_gamma_regularization(
     ax01.grid(False)
     fig.colorbar(im1, ax=ax01, fraction=0.046, pad=0.04, label="Train F1 − Val F1")
 
-    # Panel (1, 0): Line chart Train F1 vs. Val F1 theo C cho từng mức gamma
     ax10 = axes[1, 0]
     gamma_colors = ["#2563EB", "#059669", "#DC2626", "#7C3AED"]
     gamma_markers = ["o", "s", "^", "D"]
@@ -2223,7 +2140,6 @@ def plot_group3_svm_c_gamma_regularization(
     ax10.set_title("Đường cong học Train vs. Val F1: Vùng Underfit – Tối ưu – Overfit", fontsize=11.3, fontweight="bold", pad=10)
     ax10.legend(loc="lower right", fontsize=7.9, frameon=True, ncol=2)
 
-    # Panel (1, 1): Tỷ lệ Support Vectors (%SV) và Tốc độ suy luận (µs/URL) theo (C, gamma)
     ax11 = axes[1, 1]
     ax11_twin = ax11.twinx()
     for idx, g in enumerate(gamma_order):
@@ -2261,7 +2177,6 @@ def plot_group3_svm_deployment_tradeoff(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """So sánh hiệu năng & chi phí suy luận giữa SVM RBF vs. SVM Linear trên 4 không gian đặc trưng (URL-Only vs. Full/PCA/FA)."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(15.4, 5.5))
 
@@ -2289,7 +2204,6 @@ def plot_group3_svm_deployment_tradeoff(
     x = np.arange(len(space_order))
     w = 0.34
 
-    # Panel trái: So sánh Validation F1 & ROC-AUC (RBF vs. Linear)
     ax0 = axes[0]
     b_rbf = ax0.bar(x - w / 2, rbf_df["val_f1"], width=w, color=COLOR_PHISHING, alpha=0.90, edgecolor="#1E293B", linewidth=0.6, label="SVM RBF (Tuned) – Val F1")
     b_lin = ax0.bar(x + w / 2, lin_df["val_f1"], width=w, color=COLOR_LEGITIMATE, alpha=0.88, edgecolor="#1E293B", linewidth=0.6, label="SVM Linear (C=1) – Val F1")
@@ -2319,7 +2233,6 @@ def plot_group3_svm_deployment_tradeoff(
     ax0.grid(axis="x", visible=False)
     ax0.legend(loc="lower left", fontsize=8.3, frameon=True, ncol=2)
 
-    # Panel phải: Số lượng Support Vectors & Độ trễ suy luận (µs / URL) – dùng thang log để thấy rõ chênh lệch 2-3 bậc độ lớn
     ax1 = axes[1]
     b_sv_rbf = ax1.bar(x - w / 2, rbf_df["infer_us_per_url"], width=w, color="#F59E0B", edgecolor="#1E293B", linewidth=0.6, label="SVM RBF – Độ trễ suy luận (µs/URL, O(n_SV·d))")
     b_sv_lin = ax1.bar(x + w / 2, lin_df["infer_us_per_url"].clip(lower=0.1), width=w, color="#60A5FA", edgecolor="#1E293B", linewidth=0.6, label="SVM Linear – Độ trễ suy luận (µs/URL, O(d))")
@@ -2369,17 +2282,12 @@ def plot_group3_svm_deployment_tradeoff(
     save_figure(fig, out_path, dpi=dpi)
 
 
-# ---------------------------------------------------------------------------
-# Biểu đồ Mục 2.4(c) – Hồi quy hàm quyết định SVM RBF (Ridge vs. K-NN, Full vs. PCA 1/3)
-# ---------------------------------------------------------------------------
-
 def plot_regression_bridge_scatter(
     primary_evals: dict,
     y_val_class: np.ndarray,
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ lưới 2x2 Scatter `Predicted Score vs. Actual SVM Decision Score` kèm đường chuẩn y = x."""
     _configure_style()
     fig, axes = plt.subplots(2, 2, figsize=(14.4, 11.4))
 
@@ -2393,7 +2301,6 @@ def plot_regression_bridge_scatter(
     legit_mask = (y_val_class == 0)
     phish_mask = (y_val_class == 1)
 
-    # Khung nhìn chung P0.5–P99.5 giúp đối chiếu công bằng giữa 4 biểu đồ (tránh 1-2 điểm ngoại lai làm méo trục)
     all_actual = primary_evals["ridge__Full_Raw_Scaled"].y_test_true
     lo_a, hi_a = np.quantile(all_actual, [0.004, 0.996])
     bound = max(abs(lo_a), abs(hi_a), 3.5)
@@ -2426,7 +2333,6 @@ def plot_regression_bridge_scatter(
             rasterized=True,
         )
 
-        # Đường chuẩn y = x và trục quyết định x = 0, y = 0
         ax.plot([-bound, bound], [-bound, bound], color="#0F172A", linestyle="--", linewidth=1.7, label="Đường chuẩn y = x")
         ax.axhline(0.0, color="#64748B", linestyle=":", linewidth=1.1)
         ax.axvline(0.0, color="#64748B", linestyle=":", linewidth=1.1)
@@ -2468,7 +2374,6 @@ def plot_regression_bridge_residuals(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ phân tích phần dư (Residual Scatter vs. Predicted & Phân phối Histogram phần dư) cho Ridge và K-NN."""
     _configure_style()
     fig, axes = plt.subplots(2, 2, figsize=(15.0, 10.2))
 
@@ -2477,7 +2382,6 @@ def plot_regression_bridge_residuals(
     knn_full = primary_evals["knn_regressor__Full_Raw_Scaled"]
     knn_pca = primary_evals["knn_regressor__PCA_1_3_Dim"]
 
-    # Hàng trên: Residual Plot (e = y_actual - y_pred theo y_pred) cho Full 81D vs. PCA 27D
     top_specs = [
         (axes[0, 0], ridge_full, ridge_pca, "Residual Plot – Ridge Regression (Tuyến tính L2)"),
         (axes[0, 1], knn_full, knn_pca, "Residual Plot – K-NN Regressor (Phi tuyến lân cận)"),
@@ -2519,7 +2423,6 @@ def plot_regression_bridge_residuals(
         ax.set_title(title, fontsize=11.4, fontweight="bold", pad=10)
         ax.legend(loc="upper right", fontsize=8.2, frameon=True)
 
-    # Hàng dưới: Biểu đồ phân phối phần dư (Histogram) so sánh Full 81D vs. PCA 27D
     bot_specs = [
         (axes[1, 0], ridge_full, ridge_pca, "Phân phối phần dư – Ridge Regression"),
         (axes[1, 1], knn_full, knn_pca, "Phân phối phần dư – K-NN Regressor"),
@@ -2577,7 +2480,6 @@ def plot_regression_bridge_comparison(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """So sánh RMSE, R² qua 3 tỷ lệ chia (4:1, 7:3, 6:4) và độ nhạy siêu tham số (Ridge alpha, K-NN k) giữa Full 81D vs. PCA 1/3."""
     _configure_style()
     fig, axes = plt.subplots(2, 2, figsize=(15.4, 10.6))
 
@@ -2594,7 +2496,6 @@ def plot_regression_bridge_comparison(
     x = np.arange(len(split_order))
     w = 0.19
 
-    # Panel (0, 0): Grouped Bar Chart Test RMSE (thấp hơn là tốt hơn)
     ax00 = axes[0, 0]
     for idx, (mkey, sp_name, label, color) in enumerate(series_spec):
         sub = (
@@ -2624,7 +2525,6 @@ def plot_regression_bridge_comparison(
     ax00.grid(axis="x", visible=False)
     ax00.legend(loc="upper right", fontsize=8.0, frameon=True, ncol=2)
 
-    # Panel (0, 1): Grouped Bar Chart Test R² (cao hơn là tốt hơn)
     ax01 = axes[0, 1]
     for idx, (mkey, sp_name, label, color) in enumerate(series_spec):
         sub = (
@@ -2653,7 +2553,6 @@ def plot_regression_bridge_comparison(
     ax01.grid(axis="x", visible=False)
     ax01.legend(loc="upper right", fontsize=8.0, frameon=True, ncol=2)
 
-    # Panel (1, 0): Khảo sát Ridge Regression theo alpha (Full 81D vs. PCA 27D)
     ax10 = axes[1, 0]
     r_full = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "Ridge") & (hyperparam_sweep_df["feature_space"] == "Full_Raw_Scaled")].sort_values("param_value")
     r_pca = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "Ridge") & (hyperparam_sweep_df["feature_space"] == "PCA_1_3_Dim")].sort_values("param_value")
@@ -2672,7 +2571,6 @@ def plot_regression_bridge_comparison(
     ax10.set_title("Độ nhạy Ridge Regression theo L2 alpha (Full 81D vs. PCA 1/3)", fontsize=11.3, fontweight="bold", pad=10)
     ax10.legend(loc="lower left", fontsize=8.1, frameon=True, ncol=2)
 
-    # Panel (1, 1): Khảo sát K-NN Regressor theo k (distance vs. uniform, Full 81D vs. PCA 27D)
     ax11 = axes[1, 1]
     k_full_d = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "KNN_distance") & (hyperparam_sweep_df["feature_space"] == "Full_Raw_Scaled")].sort_values("param_value")
     k_pca_d = hyperparam_sweep_df[(hyperparam_sweep_df["sweep_family"] == "KNN_distance") & (hyperparam_sweep_df["feature_space"] == "PCA_1_3_Dim")].sort_values("param_value")
@@ -2703,16 +2601,11 @@ def plot_regression_bridge_comparison(
     save_figure(fig, out_path, dpi=dpi)
 
 
-# ---------------------------------------------------------------------------
-# Biểu đồ Tổng Hợp Toàn Dự Án – Đối Sánh 04 Mô Hình Chủ Lực (Nhóm 1, 2, 3)
-# ---------------------------------------------------------------------------
-
 def plot_all_classifiers_f1_auc_comparison(
     summary_df: pd.DataFrame,
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """So sánh tổng hợp F1-score, ROC-AUC, Overfit Gap và độ ổn định qua 3 tỷ lệ chia cho 4 mô hình chủ lực."""
     _configure_style()
     fig, axes = plt.subplots(2, 2, figsize=(16.0, 11.2))
 
@@ -2739,7 +2632,6 @@ def plot_all_classifiers_f1_auc_comparison(
     x = np.arange(len(model_order))
     w = 0.19
 
-    # Panel (0, 0): So sánh Validation F1-score (Gốc vs. Giảm chiều vs. URL-Only) trên 4:1
     ax00 = axes[0, 0]
     for idx, (sp_key, sp_lbl, col) in enumerate(space_specs):
         sub = df_4_1[df_4_1["feature_space"] == sp_key].set_index("model_canonical").reindex(model_order)
@@ -2764,7 +2656,6 @@ def plot_all_classifiers_f1_auc_comparison(
     ax00.grid(axis="x", visible=False)
     ax00.legend(loc="upper left", fontsize=8.1, frameon=True, ncol=2)
 
-    # Panel (0, 1): So sánh Validation ROC-AUC (Gốc vs. Giảm chiều vs. URL-Only) trên 4:1
     ax01 = axes[0, 1]
     for idx, (sp_key, sp_lbl, col) in enumerate(space_specs):
         sub = df_4_1[df_4_1["feature_space"] == sp_key].set_index("model_canonical").reindex(model_order)
@@ -2789,7 +2680,6 @@ def plot_all_classifiers_f1_auc_comparison(
     ax01.grid(axis="x", visible=False)
     ax01.legend(loc="upper left", fontsize=8.1, frameon=True, ncol=2)
 
-    # Panel (1, 0): Đối chiếu Train F1 vs. Val F1 & Chênh lệch Overfit (Full 81D – 4:1)
     ax10 = axes[1, 0]
     full_4_1 = df_4_1[df_4_1["feature_space"] == "Full_Raw_Scaled"].set_index("model_canonical").reindex(model_order)
     w2 = 0.34
@@ -2818,7 +2708,6 @@ def plot_all_classifiers_f1_auc_comparison(
     ax10.grid(axis="x", visible=False)
     ax10.legend(loc="upper left", fontsize=8.5, frameon=True)
 
-    # Panel (1, 1): Độ ổn định Val F1 qua đủ 3 tỷ lệ chia (4:1, 7:3, 6:4) – Full 81D (nét liền) vs. PCA 90% (nét đứt)
     ax11 = axes[1, 1]
     split_order = ["split_4_1", "split_7_3", "split_6_4"]
     split_x = np.arange(len(split_order))
@@ -2861,11 +2750,9 @@ def plot_all_classifiers_accuracy_latency_tradeoff(
     out_path: Path,
     dpi: int = DEFAULT_DPI,
 ) -> None:
-    """Vẽ biểu đồ đánh đổi Độ chính xác (F1/Recall) – Tốc độ suy luận & Đề xuất Kiến trúc Triển khai 2 Tầng."""
     _configure_style()
     fig, axes = plt.subplots(1, 2, figsize=(16.2, 6.4), gridspec_kw={"width_ratios": [1.22, 1.0]})
 
-    # Lấy trung bình qua 3 tỷ lệ chia để thời gian suy luận (µs/URL) và F1/Recall cực kỳ ổn định, không nhiễu đơn lẻ
     agg = (
         summary_df.groupby(["feature_space", "model_canonical"], as_index=False)
         .agg(
@@ -2876,7 +2763,6 @@ def plot_all_classifiers_accuracy_latency_tradeoff(
             infer_us_per_url=("infer_us_per_url", "mean"),
         )
     )
-    # Lấy số liệu chuẩn split_4_1 cho nhãn chú thích nhất quán với bảng chính, dùng trung bình độ trễ 3 splits cho trục X ổn định
     df_4_1 = summary_df[summary_df["split_name"] == "split_4_1"][
         ["feature_space", "model_canonical", "val_f1", "val_recall", "val_fpr", "val_roc_auc"]
     ].merge(
@@ -2885,10 +2771,8 @@ def plot_all_classifiers_accuracy_latency_tradeoff(
         how="left",
     )
 
-    # Panel trái: Pareto Trade-off (Latency log-scale vs. Validation F1) với 2 vùng triển khai rõ rệt
     ax0 = axes[0]
 
-    # Tô nền 2 vùng kiến trúc triển khai
     ax0.axvspan(0.10, 2.2, ymin=0.45, ymax=0.98, color="#DCFCE7", alpha=0.55, zorder=0)
     ax0.axvspan(55.0, 250.0, ymin=0.66, ymax=0.98, color="#FEE2E2", alpha=0.55, zorder=0)
     ax0.text(
@@ -2924,7 +2808,6 @@ def plot_all_classifiers_accuracy_latency_tradeoff(
         "URL_Only_Scaled": ("^", "URL-Only (55D – Phát hiện sớm)", 115),
     }
 
-    # Vị trí offset thủ công tinh chỉnh cho từng điểm quan trọng để tuyệt đối không đè chữ
     label_offsets: dict[tuple[str, str], tuple[float, float, str]] = {
         ("Full_Raw_Scaled", "SVM (Kernel RBF)"): (-18, 6, "right"),
         ("PCA_90pct", "SVM (Kernel RBF)"): (-18, -22, "right"),
@@ -2977,7 +2860,6 @@ def plot_all_classifiers_accuracy_latency_tradeoff(
                     arrowprops={"arrowstyle": "-", "color": "#64748B", "lw": 0.75},
                 )
 
-    # Đường nối minh họa luồng leo thang Kiến trúc 2 Tầng: URL-Only (Trình duyệt) -> SVM RBF Full (Tường lửa)
     t1_pt = df_4_1[(df_4_1["feature_space"] == "URL_Only_Scaled") & (df_4_1["model_canonical"] == "Logistic Regression (L2)")].iloc[0]
     t2_pt = df_4_1[(df_4_1["feature_space"] == "Full_Raw_Scaled") & (df_4_1["model_canonical"] == "SVM (Kernel RBF)")].iloc[0]
     ax0.annotate(
@@ -3013,7 +2895,6 @@ def plot_all_classifiers_accuracy_latency_tradeoff(
     ax0.set_ylabel("Validation F1-score (càng cao càng chính xác)", fontsize=9.8)
     ax0.set_title("Đường biên đánh đổi Độ chính xác (F1) vs. Tốc độ suy luận", fontsize=11.4, fontweight="bold", pad=10)
 
-    # Panel phải: Đối chiếu Recall (Bắt Phishing), Specificity (1 − FPR) & Vai trò trong Kiến trúc 2 Tầng
     ax1 = axes[1]
     tier_candidates = [
         ("URL_Only_Scaled", "Logistic Regression (L2)", "Tầng 1: LogReg L2\n[URL-Only 55D]"),

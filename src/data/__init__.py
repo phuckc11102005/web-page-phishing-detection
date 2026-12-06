@@ -1,5 +1,3 @@
-"""Public API cho module dữ liệu (Mục 2.1)."""
-
 from src.data.preprocess import (
     EXTERNAL_FEATURES,
     FEATURE_GROUPS,

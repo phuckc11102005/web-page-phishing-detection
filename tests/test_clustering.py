@@ -1,5 +1,3 @@
-"""Kiểm thử đơn vị cho Mục 2.3 (Phân cụm không giám sát: K-Means & DBSCAN)."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -37,7 +35,6 @@ def clustering_context():
 
 
 def test_unsupervised_spaces_exclude_url_and_status(clustering_context) -> None:
-    """Đảm bảo cột `url` và nhãn `status` bị loại bỏ hoàn toàn trước khi phân cụm."""
     cfg, prep, spaces = clustering_context
     assert "url" not in spaces.X_scaled.columns
     assert "status" not in spaces.X_scaled.columns
@@ -46,7 +43,6 @@ def test_unsupervised_spaces_exclude_url_and_status(clustering_context) -> None:
     assert spaces.Z_pca_one_third.shape == (len(prep.X), 27)
     assert spaces.pca_90_evr_sum >= 0.90
 
-    # Nếu cố tình đưa cột `status` vào phải báo lỗi ngay
     bad_X = prep.X.copy()
     bad_X["status"] = prep.y.values
     with pytest.raises(ValueError):
@@ -54,7 +50,6 @@ def test_unsupervised_spaces_exclude_url_and_status(clustering_context) -> None:
 
 
 def test_evaluate_clustering_metrics_and_purity() -> None:
-    """Kiểm chứng tính đúng đắn của các độ đo nội tại & đối chiếu nhãn (Purity, ARI, NMI, Homogeneity)."""
     X_toy = np.array([[0.0, 0.0], [0.1, 0.0], [0.0, 0.1], [5.0, 5.0], [5.1, 5.0], [5.0, 5.1]])
     y_true = np.array([0, 0, 0, 1, 1, 1])
     c_pred = np.array([1, 1, 1, 0, 0, 0])
@@ -70,7 +65,6 @@ def test_evaluate_clustering_metrics_and_purity() -> None:
 
 
 def test_kmeans_sweep_and_pca_improves_silhouette(clustering_context) -> None:
-    """Kiểm chứng K-Means chạy đủ k=[2..6] và giảm chiều PCA cải thiện độ tách cụm nội tại (Silhouette)."""
     _, prep, spaces = clustering_context
     sweep_df, labels_map = run_kmeans_sweep(
         spaces=spaces,
@@ -88,7 +82,6 @@ def test_kmeans_sweep_and_pca_improves_silhouette(clustering_context) -> None:
     assert pca_k3["davies_bouldin"] < full_k3["davies_bouldin"]
     assert pca_k3["purity"] > 0.70
 
-    # Phân bố tỷ lệ legitimate/phishing tổng đúng bằng số mẫu
     dist_df = compute_cluster_label_distribution(
         labels_map[("PCA_Compact", 3)], prep.y, "K-Means (k=3)", "PCA 6D"
     )
@@ -96,7 +89,6 @@ def test_kmeans_sweep_and_pca_improves_silhouette(clustering_context) -> None:
 
 
 def test_dbscan_kdistance_and_noise_outlier_enrichment(clustering_context) -> None:
-    """Kiểm chứng DBSCAN trên PCA 6D tránh lời nguyền số chiều và nhóm nhiễu -1 giàu URL phishing."""
     _, prep, spaces = clustering_context
     kdist = compute_k_distance_curves(spaces.Z_pca_compact.values, [10, 20])
     assert len(kdist[20]) == len(prep.X)
@@ -110,13 +102,11 @@ def test_dbscan_kdistance_and_noise_outlier_enrichment(clustering_context) -> No
         selected_min_samples=20,
     )
     assert len(db_df) >= 5
-    # Trên 81D với eps=2.5, đa số mẫu bị biến thành nhiễu (lời nguyền số chiều)
     full_noise_pct = float((full_labels == -1).mean() * 100.0)
     pca_noise_pct = float((pca_labels == -1).mean() * 100.0)
     assert full_noise_pct > 70.0
     assert 1.0 < pca_noise_pct < 20.0
 
-    # Nhóm điểm nhiễu (-1) trên PCA 6D tập trung rất cao URL phishing (>85%)
     noise_phish_pct = float(prep.y.values[pca_labels == -1].mean() * 100.0)
     assert noise_phish_pct > 85.0
 

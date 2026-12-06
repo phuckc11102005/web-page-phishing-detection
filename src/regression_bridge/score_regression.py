@@ -1,16 +1,3 @@
-"""Module chuyển đổi bài toán phân loại sang bài toán Hồi quy trên hàm quyết định SVM RBF (Mục 2.4c).
-
-Quy trình tuân thủ tuyệt đối Zero Data Leakage (Rule 01 & Rule 02):
-1. Với mỗi phép chia phân tầng (`4:1`, `7:3`, `6:4`), huấn luyện mô hình nguồn `SVM RBF` tối ưu
-   (`C=10.0, gamma='scale'`) CHỈ trên tập `train` (`X_train_scaled`, `y_train`).
-2. Tính giá trị liên tục của hàm quyết định `y_score = svm.decision_function(X)` cho cả tập `train`
-   và tập `test/val` (tuyệt đối không sử dụng nhãn thật `y_val` khi sinh biến mục tiêu $y_{score}$).
-3. Huấn luyện 02 mô hình hồi quy đã chốt (`Ridge Regression` và `K-NN Regressor`) trên 02 không gian đầu vào:
-   - Trường hợp A: Dữ liệu nguyên bản sau chuẩn hóa (`Full_Raw_Scaled`, 81D).
-   - Trường hợp B: Dữ liệu giảm chiều bằng PCA về còn đúng ~1/3 số chiều ban đầu (`PCA_1_3_Dim`, 27D,
-     chỉ `fit` PCA trên tập `train` thông qua `compute_one_third_dim` & `fit_transform_split`).
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -37,7 +24,6 @@ KNN_K_GRID: tuple[int, ...] = (3, 5, 7, 11, 15, 25)
 
 @dataclass
 class RegressionEvalResult:
-    """Kết quả đánh giá đầy đủ (Train & Test + độ trễ + phần dư) của một mô hình hồi quy."""
 
     model_key: str
     model_name: str
@@ -53,7 +39,6 @@ class RegressionEvalResult:
 
 @dataclass
 class RegressionBridgeArtifacts:
-    """Tổng hợp toàn bộ kết quả thực nghiệm Mục 2.4(c) – Hồi quy hàm quyết định SVM RBF."""
 
     results_df: pd.DataFrame
     hyperparam_sweep_df: pd.DataFrame
@@ -73,11 +58,7 @@ def get_regressor_catalog(
     knn_k: int = 7,
     knn_weights: str = "distance",
 ) -> dict[str, object]:
-    """Chốt 02 mô hình hồi quy (Phương án 3) xấp xỉ điểm hàm quyết định của SVM RBF:
-    - Ridge Regression: Tuyến tính có hiệu chỉnh L2
-    - K-NN Regressor: Phi tuyến dựa trên lân cận
-    """
-    del random_seed  # KNeighborsRegressor và Ridge (solver mặc định) mang tính tất định
+    del random_seed
     return {
         "ridge": Ridge(alpha=float(ridge_alpha)),
         "knn_regressor": KNeighborsRegressor(
@@ -95,11 +76,6 @@ def generate_svm_decision_targets(
     svm_gamma: str | float = DEFAULT_SOURCE_SVM_GAMMA,
     random_seed: int = 42,
 ) -> tuple[np.ndarray, np.ndarray, SVC]:
-    """Huấn luyện `SVM RBF` chỉ trên tập `train` và trích xuất `decision_function(X)` làm nhãn hồi quy liên tục.
-
-    Không sử dụng nhãn thật `y_val` khi sinh target kiểm thử: `y_score_val` là giá trị hàm quyết định
-    cố định của bộ phân loại đã huấn luyện trên `train` đánh giá trên `X_val_scaled`.
-    """
     svm_source = build_svm_classifier(
         kernel="rbf",
         C=svm_c,
@@ -128,7 +104,6 @@ def evaluate_score_regressor(
     feature_space: str,
     pca_explained_var_pct: float = 100.0,
 ) -> RegressionEvalResult:
-    """Huấn luyện và đánh giá mô hình hồi quy (MAE, MSE, RMSE, R² trên cả Train & Test + độ tương đồng dấu)."""
     t0_fit = time.perf_counter()
     model.fit(X_train, y_score_train)
     fit_time_ms = (time.perf_counter() - t0_fit) * 1000.0
@@ -143,7 +118,6 @@ def evaluate_score_regressor(
     test_m = evaluate_regression(y_score_test, y_test_pred)
     residuals = y_score_test - y_test_pred
 
-    # Kiểm tra khả năng bảo toàn quyết định phân loại (dấu của điểm hồi quy so với SVM gốc & nhãn thật)
     sign_agreement = float(np.mean((y_test_pred >= 0.0) == (y_score_test >= 0.0)) * 100.0)
     implied_cls = evaluate_classification(
         y_class_test,
@@ -202,7 +176,6 @@ def run_regression_hyperparam_sweep(
     alpha_grid: tuple[float, ...] | list[float] = RIDGE_ALPHA_GRID,
     k_grid: tuple[int, ...] | list[int] = KNN_K_GRID,
 ) -> tuple[pd.DataFrame, float, int]:
-    """Khảo sát độ nhạy siêu tham số Ridge (`alpha`) và K-NN (`n_neighbors`, `weights`) trên Full 81D vs. PCA 1/3."""
     pca_1_3 = fit_transform_split(split, "pca", n_components=k_one_third, random_seed=random_seed)
     pca_evr_pct = float(np.sum(pca_1_3.reducer.explained_variance_ratio_) * 100.0)
     y_cls_val = split.y_val.values
@@ -214,7 +187,6 @@ def run_regression_hyperparam_sweep(
 
     rows: list[dict[str, Any]] = []
     for space_name, X_tr, X_va, evr_pct in spaces:
-        # 1. Ridge Regression theo alpha (L2 regularization)
         for alpha in alpha_grid:
             res = evaluate_score_regressor(
                 model=Ridge(alpha=float(alpha)),
@@ -232,7 +204,6 @@ def run_regression_hyperparam_sweep(
             )
             rows.append({"sweep_family": "Ridge", "param_value": float(alpha), "weights": "N/A", **res.metrics_row})
 
-        # 2. K-NN Regressor theo k và trọng số (distance vs. uniform)
         for weights in ("distance", "uniform"):
             for k_val in k_grid:
                 res = evaluate_score_regressor(
@@ -253,11 +224,9 @@ def run_regression_hyperparam_sweep(
 
     sweep_df = pd.DataFrame(rows)
 
-    # Chọn alpha tối ưu cho Ridge (trên Full 81D theo test_rmse thấp nhất)
     ridge_full = sweep_df[(sweep_df["sweep_family"] == "Ridge") & (sweep_df["feature_space"] == "Full_Raw_Scaled")]
     best_alpha = float(ridge_full.loc[ridge_full["test_rmse"].idxmin(), "param_value"])
 
-    # Chọn k tối ưu cho K-NN (weights="distance", trên Full 81D theo test_rmse thấp nhất)
     knn_full = sweep_df[(sweep_df["sweep_family"] == "KNN_distance") & (sweep_df["feature_space"] == "Full_Raw_Scaled")]
     best_k = int(knn_full.loc[knn_full["test_rmse"].idxmin(), "param_value"])
 
@@ -280,7 +249,6 @@ def export_regression_bridge_tables(
     artifacts: RegressionBridgeArtifacts,
     tables_dir: Path,
 ) -> list[Path]:
-    """Xuất bảng kết quả Mục 2.4(c) vào `outputs/tables/regression_bridge_results.csv` và các bảng phụ trợ."""
     tables_dir.mkdir(parents=True, exist_ok=True)
     saved: list[Path] = []
 
@@ -312,7 +280,6 @@ def export_regression_bridge_tables(
     ]
     compact_df = artifacts.results_df[compact_cols]
 
-    # Bảng chênh lệch trực tiếp Full 81D vs. PCA 1/3 (27D) trên kịch bản chuẩn 4:1
     df_4_1 = artifacts.results_df[artifacts.results_df["split_name"] == "split_4_1"]
     delta_rows: list[dict[str, Any]] = []
     for mk in ("ridge", "knn_regressor"):
@@ -361,7 +328,6 @@ def run_regression_bridge_stage(
     svm_c: float = DEFAULT_SOURCE_SVM_C,
     svm_gamma: str | float = DEFAULT_SOURCE_SVM_GAMMA,
 ) -> RegressionBridgeArtifacts:
-    """Chạy trọn vẹn Giai đoạn 2.4(c): sinh nhãn `decision_function` từ SVM RBF và đánh giá Ridge vs. K-NN Regressor."""
     from src.visualization.plots import (
         plot_regression_bridge_comparison,
         plot_regression_bridge_residuals,
@@ -373,7 +339,6 @@ def run_regression_bridge_stage(
     primary_split = prep.splits["split_4_1"]
     k_one_third = compute_one_third_dim(len(primary_split.feature_names))
 
-    # 1. Sinh nhãn hàm quyết định SVM RBF độc lập cho từng phép chia (4:1, 7:3, 6:4)
     split_targets: dict[str, tuple[np.ndarray, np.ndarray, SVC]] = {}
     target_stats_rows: list[dict[str, Any]] = []
 
@@ -408,7 +373,6 @@ def run_regression_bridge_stage(
         )
     target_stats_df = pd.DataFrame(target_stats_rows)
 
-    # 2. Khảo sát siêu tham số Ridge (alpha) & K-NN (k, weights) trên kịch bản chuẩn 4:1
     y_sc_tr_41, y_sc_va_41, _ = split_targets["split_4_1"]
     hyperparam_sweep_df, best_alpha, best_k = run_regression_hyperparam_sweep(
         split=primary_split,
@@ -418,7 +382,6 @@ def run_regression_bridge_stage(
         random_seed=random_seed,
     )
 
-    # 3. Chạy đầy đủ 3 tỷ lệ chia (4:1, 7:3, 6:4) x 2 không gian (Full 81D vs. PCA 1/3 = 27D) x 2 mô hình hồi quy
     result_rows: list[dict[str, Any]] = []
     primary_evals: dict[str, RegressionEvalResult] = {}
 

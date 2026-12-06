@@ -1,12 +1,9 @@
-"""Điểm vào dòng lệnh (CLI) để chạy tái lập các giai đoạn thực nghiệm của dự án."""
-
 from __future__ import annotations
 
 import argparse
 import sys
 from pathlib import Path
 
-# Đảm bảo import được package `src` khi gọi từ thư mục gốc repository
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))

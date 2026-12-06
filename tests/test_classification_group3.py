@@ -1,5 +1,3 @@
-"""Kiểm thử đơn vị cho Mục 2.4(a, b) – Phân loại Nhóm 3: SVM Kernel RBF & SVM Linear (Thành viên 3)."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -32,7 +30,6 @@ def primary_split():
 
 
 def test_svm_c_gamma_sweep_underfit_optimal_overfit(primary_split) -> None:
-    """Đảm bảo khảo sát (C, gamma) đủ chỉ số Train/Val, #SV, độ trễ và phản ánh rõ Overfit ở (C=100, gamma=0.1)."""
     sweep_df, best_c, best_gamma = run_svm_c_gamma_sweep(
         primary_split,
         c_grid=[0.1, 1.0, 10.0, 100.0],
@@ -71,16 +68,13 @@ def test_svm_c_gamma_sweep_underfit_optimal_overfit(primary_split) -> None:
 
     assert opt_row["val_f1"] > 0.94
     assert opt_row["val_roc_auc"] > 0.985
-    # C lớn + gamma lớn -> Train F1 gần 1.0 và Overfit gap lớn hơn rõ rệt vùng tối ưu
     assert overfit_row["train_f1"] > 0.995
     assert overfit_row["overfit_gap_f1"] > opt_row["overfit_gap_f1"]
     assert overfit_row["n_support_vectors"] > opt_row["n_support_vectors"]
-    # C nhỏ (0.1) có Validation F1 thấp hơn cấu hình tối ưu (Regularization mạnh -> biên rộng/underfit nhẹ)
     assert underfit_row["val_f1"] < opt_row["val_f1"]
 
 
 def test_svm_rbf_vs_linear_and_feature_spaces(primary_split) -> None:
-    """Kiểm chứng kernel phi tuyến RBF vượt trội SVM Linear và Full > PCA/FA > URL-Only."""
     spaces = _build_feature_spaces_for_split(primary_split, variance_threshold=0.90, random_seed=42)
     y_tr = primary_split.y_train.values
     y_va = primary_split.y_val.values
@@ -111,10 +105,8 @@ def test_svm_rbf_vs_linear_and_feature_spaces(primary_split) -> None:
         primary_split.split_name, "URL_Only_Scaled", 42,
     )
 
-    # RBF phi tuyến cải thiện rõ rệt so với Linear trên dữ liệu bảng đa tương tác
     assert ev_rbf_full.metrics_row["val_f1"] > ev_lin_full.metrics_row["val_f1"]
     assert ev_rbf_full.metrics_row["val_roc_auc"] > ev_lin_full.metrics_row["val_roc_auc"]
-    # Full 81D (tường lửa sâu) vượt trội URL-Only 55D (phát hiện sớm)
     assert ev_rbf_full.metrics_row["val_f1"] > ev_rbf_url.metrics_row["val_f1"]
     assert ev_rbf_pca.metrics_row["val_roc_auc"] > 0.98
     assert ev_rbf_fa.metrics_row["val_roc_auc"] > 0.97
@@ -124,7 +116,6 @@ def test_svm_rbf_vs_linear_and_feature_spaces(primary_split) -> None:
 
 
 def test_svm_margin_and_error_analysis(primary_split) -> None:
-    """Kiểm chứng thống kê biên quyết định `decision_function(X)` và hồ sơ lỗi TN/FP/FN/TP."""
     spaces = _build_feature_spaces_for_split(primary_split, variance_threshold=0.90, random_seed=42)
     y_tr = primary_split.y_train.values
     y_va = primary_split.y_val.values
